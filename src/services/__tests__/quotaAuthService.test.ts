@@ -108,4 +108,10 @@ describe('quotaAuthService with real accounts and Gmail login', () => {
     const bad = redeemActivationCode(token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A'));
     expect(bad.ok).toBe(false);
   });
+
+  it('blocks public password registration for ADMIN_EMAIL once Google Client ID is configured', () => {
+    localStorage.setItem('cezam_web_google_client_id_v1', '12345.apps.googleusercontent.com');
+    const blocked = registerUser(ADMIN_EMAIL, 'StrongPass123');
+    expect(blocked.ok).toBe(false);
+  });
 });

@@ -1,4 +1,4 @@
-import { ADMIN_EMAIL, isAdminEmail } from '../config/authConfig';
+import { ADMIN_EMAIL, getGoogleClientId, isAdminEmail } from '../config/authConfig';
 import { todayIsoDate } from '../engine/dateUtils';
 import type { LocalUserRecord, PlanCode, PlanDefinition } from '../types/cezam';
 import type { GoogleUserProfile } from './googleAuthService';
@@ -193,6 +193,12 @@ export function registerUser(
   }
 
   const isAdmin = isAdminEmail(cleanEmail);
+  if (isAdmin && getGoogleClientId()) {
+    return {
+      ok: false,
+      error: `Admin hesabı (${ADMIN_EMAIL}) güvenlik nedeniyle Google (Gmail) ile giriş yapmalıdır.`,
+    };
+  }
   const resolvedCode: PlanCode = isAdmin ? 'admin' : planCode === 'admin' ? 'standard' : planCode;
   const def = PLAN_CATALOG[resolvedCode] ?? PLAN_CATALOG.standard;
 

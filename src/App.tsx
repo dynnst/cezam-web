@@ -618,6 +618,7 @@ export function App() {
           <ResultCard
             lang={lang}
             result={result}
+            isAdmin={isAdmin}
             showPrint={isAdmin}
             onPrint={() => setShowPrint(true)}
           />

@@ -4,19 +4,28 @@ import { formatDate } from '../engine/dateUtils';
 import { type SupportedLang, tr, trValue } from '../i18n/translations';
 import type { PenaltyResult } from '../types/cezam';
 
+export interface ResultRowItem {
+  key: string;
+  label: string;
+  value: string;
+  highlight?: boolean;
+  badge?: 'danger' | 'blue';
+}
+
 interface ResultCardProps {
   lang: SupportedLang;
   result: PenaltyResult;
+  isAdmin: boolean;
   showPrint: boolean;
   onPrint: () => void;
 }
 
-export const ResultCard: React.FC<ResultCardProps> = ({
-  lang,
-  result,
-  showPrint,
-  onPrint,
-}) => {
+/** Builds visible result rows according to admin vs standard user visibility rules. */
+export function buildResultRows(
+  lang: SupportedLang,
+  result: PenaltyResult,
+  isAdmin: boolean
+): ResultRowItem[] {
   const penaltyText =
     result.penaltyMonths === 0
       ? trValue(lang, 'day_short', result.penaltyDays)
@@ -30,44 +39,87 @@ export const ResultCard: React.FC<ResultCardProps> = ({
     ? `${result.tahditCode} / ${trValue(lang, 'day_short', result.tahditPenaltyDays)}`
     : tr(lang, 'not_applied');
 
-  const rows: Array<{ label: string; value: string; highlight?: boolean; badge?: 'danger' | 'blue' }> = [
-    { label: tr(lang, 'stay_days'), value: String(result.stayDays) },
-    { label: tr(lang, 'penalty'), value: penaltyText },
-    { label: tr(lang, 'total_violation'), value: trValue(lang, 'day_short', result.violationDays) },
-    { label: tr(lang, 'should_exit'), value: formatDate(result.shouldExitDate) },
+  const commonBeforeRates: ResultRowItem[] = [
+    { key: 'stay_days', label: tr(lang, 'stay_days'), value: String(result.stayDays) },
+    { key: 'penalty', label: tr(lang, 'penalty'), value: penaltyText },
     {
+      key: 'total_violation',
+      label: tr(lang, 'total_violation'),
+      value: trValue(lang, 'day_short', result.violationDays),
+    },
+    { key: 'should_exit', label: tr(lang, 'should_exit'), value: formatDate(result.shouldExitDate) },
+    {
+      key: 'entry_ban',
       label: tr(lang, 'entry_ban'),
       value: entryBanText,
       badge: result.hasEntryBan ? 'danger' : undefined,
     },
-    { label: tr(lang, 'earliest_reentry'), value: formatDate(result.earliestReEntryDate) },
     {
+      key: 'earliest_reentry',
+      label: tr(lang, 'earliest_reentry'),
+      value: formatDate(result.earliestReEntryDate),
+    },
+  ];
+
+  if (!isAdmin) {
+    return [
+      ...commonBeforeRates,
+      {
+        key: 'administrative_code',
+        label: tr(lang, 'administrative_code'),
+        value: result.idariTahditCode || '-',
+      },
+      {
+        key: 'total_try',
+        label: tr(lang, 'total_try'),
+        value: `${result.total.toFixed(2)} TRY`,
+        highlight: true,
+      },
+    ];
+  }
+
+  return [
+    ...commonBeforeRates,
+    {
+      key: 'penalty_fee',
       label: tr(lang, 'penalty_fee'),
       value: `${result.penaltyAmount.toFixed(2)} ${result.currency}`,
     },
     {
+      key: 'exchange_rate',
       label: tr(lang, 'exchange_rate'),
       value: `${result.currency} = ${result.exchangeRate.toFixed(4)} TRY`,
     },
-    { label: tr(lang, 'penalty_fee_try'), value: `${result.penaltyTry.toFixed(2)} TRY` },
-    { label: tr(lang, 'visa_fee_try'), value: `${result.visaFee.toFixed(2)} TRY` },
-    { label: tr(lang, 'document_fee_try'), value: `${result.defter.toFixed(2)} TRY` },
-    { label: tr(lang, 'administrative_try'), value: `${result.administrativeFine.toFixed(2)} TRY` },
-    { label: tr(lang, 'total_try'), value: `${result.total.toFixed(2)} TRY`, highlight: true },
-    { label: tr(lang, 'restriction_code'), value: result.tahditCode, badge: 'blue' },
-    { label: tr(lang, 'administrative_code'), value: result.idariTahditCode || '-' },
+    { key: 'penalty_fee_try', label: tr(lang, 'penalty_fee_try'), value: `${result.penaltyTry.toFixed(2)} TRY` },
+    { key: 'visa_fee_try', label: tr(lang, 'visa_fee_try'), value: `${result.visaFee.toFixed(2)} TRY` },
+    { key: 'document_fee_try', label: tr(lang, 'document_fee_try'), value: `${result.defter.toFixed(2)} TRY` },
+    { key: 'administrative_try', label: tr(lang, 'administrative_try'), value: `${result.administrativeFine.toFixed(2)} TRY` },
+    { key: 'total_try', label: tr(lang, 'total_try'), value: `${result.total.toFixed(2)} TRY`, highlight: true },
+    { key: 'restriction_code', label: tr(lang, 'restriction_code'), value: result.tahditCode, badge: 'blue' },
+    { key: 'administrative_code', label: tr(lang, 'administrative_code'), value: result.idariTahditCode || '-' },
     {
+      key: 'restriction_duration',
       label: tr(lang, 'restriction_duration'),
       value: trValue(lang, 'day_short', result.tahditPenaltyDays),
     },
   ];
+}
+
+export const ResultCard: React.FC<ResultCardProps> = ({
+  lang,
+  result,
+  isAdmin,
+  showPrint,
+  onPrint,
+}) => {
+  const rows = buildResultRows(lang, result, isAdmin);
 
   return (
     <section className="card">
       <h2 className="section-title">{tr(lang, 'result')}</h2>
       <div>
         {rows.map((row) => (
-          <div key={row.label} className={`result-row ${row.highlight ? 'highlight' : ''}`}>
+          <div key={row.key} className={`result-row ${row.highlight ? 'highlight' : ''}`}>
             <span className="result-label">{row.label}</span>
             <span className="result-value">
               {row.badge === 'danger' ? (

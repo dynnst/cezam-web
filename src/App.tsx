@@ -45,6 +45,7 @@ import {
   subscribeFirebaseUser,
 } from './services/firebaseAuthService';
 import {
+  fetchLiveTcmbXml,
   fetchTcmbBanknoteSelling,
   type TcmbRatesResult,
 } from './services/tcmbService';
@@ -105,6 +106,7 @@ export function App() {
   const [showAdminUsers, setShowAdminUsers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showPrint, setShowPrint] = useState(false);
+  const [dataReady, setDataReady] = useState(false);
   const [tcmbRates, setTcmbRates] = useState<TcmbRatesResult | null>(null);
 
   const isAdmin = currentUser?.role === 'admin' || currentUser?.planCode === 'admin';
@@ -123,48 +125,62 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    Promise.all([
-      loadInitialCezamData(),
-      loadPublicSettingsFromFirestore(),
-      fetchTcmbBanknoteSelling(),
-    ]).then(([loaded, remote, tcmb]) => {
-      let merged = loaded;
-      if (remote) {
-        merged = {
-          ...loaded,
-          params: remote.params ?? loaded.params,
-          exchange: remote.exchange ?? loaded.exchange,
-          defterPrice:
-            typeof remote.defterPrice === 'number' ? remote.defterPrice : loaded.defterPrice,
-        };
-        if (typeof remote.visaFee === 'number') {
-          setVisaFee(remote.visaFee);
-        } else if (loaded.tgvh.length > 0) {
-          setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
-        }
-        if (remote.manualSettings) setManualSettings(remote.manualSettings);
-        if (remote.authoritySettings) setAuthoritySettings(remote.authoritySettings);
-      } else if (loaded.tgvh.length > 0) {
-        setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
-      }
+    let active = true;
 
-      if (tcmb?.exchange) {
-        setTcmbRates(tcmb);
-        merged = {
-          ...merged,
-          exchange: {
-            ...merged.exchange,
-            ...tcmb.exchange,
-          },
-        };
-      }
-
-      setData(merged);
-      const list = countriesForSelection(getAllCountries(merged));
+    const applyCountrySelection = (targetData: CezamData) => {
+      const list = countriesForSelection(getAllCountries(targetData));
       if (list.length > 0) {
         setCountry((prev) => prev || list[0]);
       }
+    };
+
+    // 1. Hydrate bundled CEZAM data immediately (<100ms) so Country selector & tkod are never empty.
+    loadInitialCezamData().then((loaded) => {
+      if (!active) return;
+      setData(loaded);
+      setDataReady(true);
+      if (loaded.tgvh.length > 0) {
+        setVisaFee((prev) => prev || loaded.tgvh[loaded.tgvh.length - 1].price);
+      }
+      applyCountrySelection(loaded);
     });
+
+    // 2. Apply same-origin TCMB Efektif Satış rates immediately, then check live XML in background.
+    fetchTcmbBanknoteSelling(false).then((tcmb) => {
+      if (!active || !tcmb?.exchange) return;
+      setTcmbRates(tcmb);
+      setData((prev) => ({
+        ...prev,
+        exchange: { ...prev.exchange, ...tcmb.exchange },
+      }));
+    });
+
+    fetchLiveTcmbXml().then((liveTcmb) => {
+      if (!active || !liveTcmb?.exchange) return;
+      setTcmbRates(liveTcmb);
+      setData((prev) => ({
+        ...prev,
+        exchange: { ...prev.exchange, ...liveTcmb.exchange },
+      }));
+    });
+
+    // 3. Merge Firestore live parameters in background without blocking initial UI render.
+    loadPublicSettingsFromFirestore().then((remote) => {
+      if (!active || !remote) return;
+      setData((prev) => ({
+        ...prev,
+        params: remote.params ?? prev.params,
+        defterPrice:
+          typeof remote.defterPrice === 'number' ? remote.defterPrice : prev.defterPrice,
+      }));
+      if (typeof remote.visaFee === 'number') setVisaFee(remote.visaFee);
+      if (remote.manualSettings) setManualSettings(remote.manualSettings);
+      if (remote.authoritySettings) setAuthoritySettings(remote.authoritySettings);
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const showToast = (msgOrKey: string) => {
@@ -525,7 +541,11 @@ export function App() {
 
             <div className="field">
               <label>{tr(lang, 'country')}</label>
-              {selectableCountries.length > 0 ? (
+              {!dataReady ? (
+                <div className="input" style={{ color: '#64748b' }}>
+                  ...
+                </div>
+              ) : selectableCountries.length > 0 ? (
                 <CountrySelect
                   countries={selectableCountries}
                   value={country || selectableCountries[0]}
@@ -585,7 +605,7 @@ export function App() {
           </div>
 
           <div style={{ marginTop: 18 }}>
-            <button type="button" disabled={calculating} className="btn btn-primary" onClick={handleCalculate}>
+            <button type="button" disabled={calculating || !dataReady} className="btn btn-primary" onClick={handleCalculate}>
               <Calculator size={18} />
               {calculating ? 'Hesaplanıyor...' : tr(lang, 'calculate')}
             </button>

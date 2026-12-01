@@ -38,11 +38,14 @@ export async function loadInitialCezamData(): Promise<CezamData> {
   try {
     const saved = localStorage.getItem(STORAGE_KEYS.cezamData);
     if (saved) {
-      const parsed = JSON.parse(saved) as Record<string, unknown>;
-      return parseCezamData(parsed);
+      const parsed = parseCezamData(JSON.parse(saved) as Record<string, unknown>);
+      if (parsed.uvr.length > 0 && parsed.tkod.length > 0) {
+        return parsed;
+      }
+      localStorage.removeItem(STORAGE_KEYS.cezamData);
     }
   } catch {
-    // Fallback to static JSON asset
+    localStorage.removeItem(STORAGE_KEYS.cezamData);
   }
 
   try {
@@ -67,6 +70,7 @@ export async function resetToBundledCezamData(): Promise<CezamData> {
 }
 
 export function saveCustomCezamData(data: CezamData): void {
+  if (data.uvr.length === 0 || data.tkod.length === 0) return;
   const raw = {
     version: data.version,
     generatedAt: data.generatedAt ?? new Date().toISOString().slice(0, 19),

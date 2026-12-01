@@ -75,7 +75,7 @@ export function parseTcmbXml(xmlText: string): TcmbRatesResult | null {
   };
 }
 
-async function fetchWithTimeout(url: string, timeoutMs = 4500): Promise<Response> {
+async function fetchWithTimeout(url: string, timeoutMs = 3000): Promise<Response> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -107,62 +107,90 @@ function saveCachedTcmb(result: TcmbRatesResult): void {
   }
 }
 
+export async function loadBundledTcmbRates(): Promise<TcmbRatesResult | null> {
+  try {
+    const res = await fetchWithTimeout('./data/tcmb_rates.json', 2500);
+    if (!res.ok) return null;
+    const json = (await res.json()) as Partial<TcmbRatesResult>;
+    if (!json.exchange?.USD || !json.exchange?.EUR || !json.exchange?.GBP) return null;
+    return {
+      source: json.source ?? 'TCMB Efektif Satış (BanknoteSelling)',
+      date: json.date ?? '',
+      bulletinNo: json.bulletinNo ?? '',
+      fetchedAt: json.fetchedAt ?? new Date().toISOString(),
+      exchange: {
+        USD: Number(json.exchange.USD),
+        EUR: Number(json.exchange.EUR),
+        GBP: Number(json.exchange.GBP),
+        TRY: 1,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Fetches live TCMB today.xml concurrently across CORS relays without stalling page load. */
+export async function fetchLiveTcmbXml(): Promise<TcmbRatesResult | null> {
+  const encodedTcmb = encodeURIComponent(TCMB_TODAY_XML_URL);
+  const candidates = [
+    `https://api.allorigins.win/raw?url=${encodedTcmb}`,
+    `https://api.codetabs.com/v1/proxy?quest=${encodedTcmb}`,
+  ];
+
+  return new Promise((resolve) => {
+    let settledCount = 0;
+    let resolved = false;
+
+    for (const url of candidates) {
+      fetchWithTimeout(url, 3200)
+        .then(async (res) => {
+          if (!res.ok) return null;
+          const xml = await res.text();
+          return parseTcmbXml(xml);
+        })
+        .then((parsed) => {
+          if (!resolved && parsed) {
+            resolved = true;
+            saveCachedTcmb(parsed);
+            resolve(parsed);
+          }
+        })
+        .catch(() => null)
+        .finally(() => {
+          settledCount += 1;
+          if (!resolved && settledCount >= candidates.length) {
+            resolve(null);
+          }
+        });
+    }
+  });
+}
+
 /**
- * Fetches TCMB Efektif Satış (BanknoteSelling) rates:
- * 1) Live TCMB today.xml (direct or CORS relay)
- * 2) Bundled ./data/tcmb_rates.json synced from TCMB today.xml during CI/schedule
+ * Resolves TCMB Efektif Satış (BanknoteSelling) rates:
+ * - On initial load (`forceRefresh = false`): immediately returns cache or same-origin ./data/tcmb_rates.json.
+ * - On explicit refresh (`forceRefresh = true`): tries live CORS XML relays concurrently, then bundled fallback.
  */
 export async function fetchTcmbBanknoteSelling(forceRefresh = false): Promise<TcmbRatesResult | null> {
   if (!forceRefresh) {
     const cached = readCachedTcmb();
     if (cached) return cached;
-  }
 
-  const encodedTcmb = encodeURIComponent(TCMB_TODAY_XML_URL);
-  const xmlCandidates = [
-    TCMB_TODAY_XML_URL,
-    `https://api.allorigins.win/raw?url=${encodedTcmb}`,
-    `https://api.codetabs.com/v1/proxy?quest=${encodedTcmb}`,
-  ];
-
-  for (const url of xmlCandidates) {
-    try {
-      const res = await fetchWithTimeout(url);
-      if (!res.ok) continue;
-      const xml = await res.text();
-      const parsed = parseTcmbXml(xml);
-      if (parsed) {
-        saveCachedTcmb(parsed);
-        return parsed;
-      }
-    } catch {
-      // try next endpoint
+    const bundled = await loadBundledTcmbRates();
+    if (bundled) {
+      saveCachedTcmb(bundled);
+      return bundled;
     }
   }
 
-  try {
-    const res = await fetchWithTimeout('./data/tcmb_rates.json', 3500);
-    if (res.ok) {
-      const json = (await res.json()) as Partial<TcmbRatesResult>;
-      if (json.exchange?.USD && json.exchange?.EUR && json.exchange?.GBP) {
-        const result: TcmbRatesResult = {
-          source: json.source ?? 'TCMB Efektif Satış (BanknoteSelling)',
-          date: json.date ?? '',
-          bulletinNo: json.bulletinNo ?? '',
-          fetchedAt: json.fetchedAt ?? new Date().toISOString(),
-          exchange: {
-            USD: Number(json.exchange.USD),
-            EUR: Number(json.exchange.EUR),
-            GBP: Number(json.exchange.GBP),
-            TRY: 1,
-          },
-        };
-        saveCachedTcmb(result);
-        return result;
-      }
-    }
-  } catch {
-    // fallback unavailable
+  const live = await fetchLiveTcmbXml();
+  if (live) return live;
+
+  const bundled = await loadBundledTcmbRates();
+  if (bundled) {
+    saveCachedTcmb(bundled);
+    return bundled;
   }
 
   return null;

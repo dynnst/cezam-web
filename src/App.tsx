@@ -171,9 +171,13 @@ export function App() {
         ...prev,
         params: remote.params ?? prev.params,
         defterPrice:
-          typeof remote.defterPrice === 'number' ? remote.defterPrice : prev.defterPrice,
+          typeof remote.defterPrice === 'number' && remote.defterPrice > 0
+            ? remote.defterPrice
+            : prev.defterPrice,
       }));
-      if (typeof remote.visaFee === 'number') setVisaFee(remote.visaFee);
+      if (typeof remote.visaFee === 'number' && remote.visaFee > 0) {
+        setVisaFee(remote.visaFee);
+      }
       if (remote.manualSettings) setManualSettings(remote.manualSettings);
       if (remote.authoritySettings) setAuthoritySettings(remote.authoritySettings);
     });
@@ -696,7 +700,7 @@ export function App() {
                   manualSettings: next.manualSettings,
                   authoritySettings: next.authoritySettings,
                 },
-                currentUser?.email ?? 'admin'
+                'admin'
               );
             } catch (err) {
               console.error('Firestore settings sync error:', err);

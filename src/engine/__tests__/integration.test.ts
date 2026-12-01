@@ -142,5 +142,120 @@ describe('Real 2026 cezam_data.json integration checks', () => {
     );
     expect(res.currency).toBe('USD');
     expect(res.penaltyAmount).toBe(2 * 19);
+    // Azerbaycan is exempt from TGVH visa fee (visaFeeEnabled=0) but pays defter (964 TL)
+    expect(res.visaFee).toBe(0);
+    expect(res.defter).toBe(964);
+  });
+
+  it('waives defter for residence permit (4) and work permit (8), and reflects Almanya visa fee', () => {
+    const germany = calculator.calculate(
+      {
+        country: 'Almanya',
+        passport: 1,
+        visa: 2,
+        consularVisaDays: 0,
+        calculateType: 1,
+        adultType: 2,
+        entryExitPairs: [{ entry: makeUtcDate(2026, 1, 1), exit: makeUtcDate(2026, 5, 1) }],
+        manualRule: {
+          country: 'Almanya',
+          calculateType: 1,
+          passportType: 1,
+          visaStatus: 2,
+          day: 180,
+          longStay: 90,
+          oneTime: 90,
+          visaFeeEnabled: 1,
+        },
+        manualAuh: {
+          country: 'Almanya',
+          firstMonth: 0,
+          monthStep: 0,
+          dayStart: 0,
+          dayStep: 0,
+          currency: 'EUR',
+        },
+        exchange: data.exchange,
+        defterPrice: data.defterPrice,
+        visaFee: 9376.4,
+        paymentType: 1,
+      },
+      data
+    );
+    expect(germany.defter).toBe(964);
+    expect(germany.visaFee).toBeCloseTo(9376.4, 2);
+
+    const workPermit = calculator.calculate(
+      {
+        country: 'Almanya',
+        passport: 1,
+        visa: 8,
+        consularVisaDays: 0,
+        calculateType: 1,
+        adultType: 2,
+        entryExitPairs: [{ entry: makeUtcDate(2026, 1, 1), exit: makeUtcDate(2026, 2, 1) }],
+        manualRule: {
+          country: 'Almanya',
+          calculateType: 1,
+          passportType: 1,
+          visaStatus: 8,
+          day: 180,
+          longStay: 90,
+          oneTime: 0,
+          visaFeeEnabled: 1,
+        },
+        manualAuh: {
+          country: 'Almanya',
+          firstMonth: 0,
+          monthStep: 0,
+          dayStart: 0,
+          dayStep: 0,
+          currency: 'EUR',
+        },
+        exchange: data.exchange,
+        defterPrice: data.defterPrice,
+        visaFee: 9376.4,
+        paymentType: 1,
+      },
+      data
+    );
+    expect(workPermit.defter).toBe(0);
+    expect(workPermit.visaFee).toBeCloseTo(9376.4, 2);
+
+    const residencePermit = calculator.calculate(
+      {
+        country: 'Almanya',
+        passport: 1,
+        visa: 4,
+        consularVisaDays: 0,
+        calculateType: 1,
+        adultType: 2,
+        entryExitPairs: [{ entry: makeUtcDate(2026, 1, 1), exit: makeUtcDate(2026, 2, 1) }],
+        manualRule: {
+          country: 'Almanya',
+          calculateType: 1,
+          passportType: 1,
+          visaStatus: 4,
+          day: 180,
+          longStay: 90,
+          oneTime: 0,
+          visaFeeEnabled: 1,
+        },
+        manualAuh: {
+          country: 'Almanya',
+          firstMonth: 0,
+          monthStep: 0,
+          dayStart: 0,
+          dayStep: 0,
+          currency: 'EUR',
+        },
+        exchange: data.exchange,
+        defterPrice: data.defterPrice,
+        visaFee: 9376.4,
+        paymentType: 1,
+      },
+      data
+    );
+    expect(residencePermit.defter).toBe(0);
   });
 });

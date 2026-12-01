@@ -226,14 +226,13 @@ export function isPaidPaymentType(paymentType: number): boolean {
 }
 
 const PERMIT_OR_RESTRICTION_VISAS = new Set([4, 8, 10, 11, 12, 13, 14, 15]);
-const NO_DEFTER_VISAS = new Set([4, 10, 12, 14, 15]);
+const NO_DEFTER_VISAS = new Set([4, 8, 10, 12, 14, 15]);
 
 export class PenaltyCalculator {
   calculate(settings: PenaltySettings, data: CezamData, referenceToday: Date = todayUtc()): PenaltyResult {
     const isPermitOrRestriction = PERMIT_OR_RESTRICTION_VISAS.has(settings.visa);
-
-    const rule: UvrRule =
-      (settings.visa === 5
+    const directUvr =
+      settings.visa === 5
         ? {
             country: '',
             passportType: 0,
@@ -244,7 +243,10 @@ export class PenaltyCalculator {
             oneTime: 0,
             visaFeeEnabled: 0,
           }
-        : findUvr(data, settings.country, settings.passport, settings.visa, settings.calculateType)) ??
+        : findUvr(data, settings.country, settings.passport, settings.visa, settings.calculateType);
+
+    const rule: UvrRule =
+      directUvr ??
       (isPermitOrRestriction
         ? findUvr(data, settings.country, settings.passport, 2, 1) ??
           findUvr(data, settings.country, settings.passport, 1, 1)
@@ -349,7 +351,9 @@ export class PenaltyCalculator {
 
     const exchangeRate = settings.exchange[auh.currency] ?? 1;
     const penaltyTry = round2(penaltyAmount * exchangeRate);
-    const visaFee = rule.visaFeeEnabled === 1 ? settings.visaFee : 0;
+    // Match GZPCEZA Calculate2: single-entry visa fee applies only when the matched UVR rule has fldHB === 1.
+    const visaFeeEnabled = directUvr ? directUvr.visaFeeEnabled === 1 : !isPermitOrRestriction && rule.visaFeeEnabled === 1;
+    const visaFee = visaFeeEnabled ? settings.visaFee : 0;
     const defter = NO_DEFTER_VISAS.has(settings.visa) ? 0 : settings.defterPrice;
     const administrativeFine = settings.visa === 11 ? data.params?.v137IdariCeza ?? 20605 : 0;
     const total = round2(penaltyTry + visaFee + defter + administrativeFine);

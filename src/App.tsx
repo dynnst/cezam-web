@@ -552,6 +552,10 @@ export function App() {
           {data.generatedAt
             ? trValue(lang, 'data_date', data.generatedAt)
             : tr(lang, 'add_data_hint')}
+          {' • '}
+          <a href="./privacy.html" target="_blank" rel="noreferrer" style={{ color: '#0a7cff' }}>
+            Gizlilik Politikası
+          </a>
         </div>
       </main>
 

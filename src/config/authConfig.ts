@@ -4,8 +4,8 @@ const GOOGLE_CLIENT_ID_STORAGE_KEY = 'cezam_web_google_client_id_v1';
 
 // GitHub Pages veya Vite build sirasinda VITE_GOOGLE_CLIENT_ID degiskeninden okunur.
 // Dilerseniz dogrudan asagidaki bos tirnak icine de Google OAuth Client ID'nizi yazabilirsiniz:
-// Ornek: '1234567890-abcxyz.apps.googleusercontent.com'
-const EMBEDDED_GOOGLE_CLIENT_ID = '';
+const EMBEDDED_GOOGLE_CLIENT_ID =
+  '719409305041-fnt7c0difhg3vff4uneungnqjedpq0ak.apps.googleusercontent.com';
 
 export function isAdminEmail(email: string): boolean {
   return email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();

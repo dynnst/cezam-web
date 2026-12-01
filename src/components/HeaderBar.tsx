@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Award,
-  Languages,
+  ChevronDown,
   Settings,
   Shield,
   Upload,
@@ -9,8 +9,14 @@ import {
   UserCircle,
   Users,
 } from 'lucide-react';
-import { LANGUAGE_NAMES, type SupportedLang, tr } from '../i18n/translations';
+import {
+  LANGUAGE_FLAG_CODES,
+  LANGUAGE_NAMES,
+  type SupportedLang,
+  tr,
+} from '../i18n/translations';
 import type { LocalUserRecord } from '../types/cezam';
+import { FlagIcon } from './FlagIcon';
 
 interface HeaderBarProps {
   lang: SupportedLang;
@@ -40,6 +46,26 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     currentUser && currentUser.dailyLimit > 0
       ? Math.max(0, currentUser.dailyLimit - currentUser.usedToday)
       : 0;
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (langWrapRef.current && !langWrapRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [langMenuOpen]);
 
   return (
     <header className="app-header">
@@ -76,21 +102,39 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 : tr(lang, 'login')}
           </button>
 
-          <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-            <Languages size={14} style={{ position: 'absolute', left: 9, pointerEvents: 'none', color: '#475569' }} />
-            <select
+          <div className="lang-picker-wrap" ref={langWrapRef}>
+            <button
+              type="button"
               aria-label={tr(lang, 'language')}
-              className="select"
-              style={{ padding: '6px 10px 6px 28px', fontSize: 12.5, width: 'auto', borderRadius: 10 }}
-              value={lang}
-              onChange={(e) => onChangeLang(e.target.value as SupportedLang)}
+              aria-haspopup="listbox"
+              aria-expanded={langMenuOpen}
+              className="icon-btn lang-picker-btn"
+              onClick={() => setLangMenuOpen((prev) => !prev)}
             >
-              {(Object.keys(LANGUAGE_NAMES) as SupportedLang[]).map((code) => (
-                <option key={code} value={code}>
-                  {LANGUAGE_NAMES[code]}
-                </option>
-              ))}
-            </select>
+              <FlagIcon code={LANGUAGE_FLAG_CODES[lang]} size="sm" />
+              <span>{LANGUAGE_NAMES[lang]}</span>
+              <ChevronDown size={13} />
+            </button>
+            {langMenuOpen && (
+              <div className="lang-picker-menu" role="listbox" aria-label={tr(lang, 'language')}>
+                {(Object.keys(LANGUAGE_NAMES) as SupportedLang[]).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    role="option"
+                    aria-selected={code === lang}
+                    className={`lang-picker-option ${code === lang ? 'selected' : ''}`}
+                    onClick={() => {
+                      onChangeLang(code);
+                      setLangMenuOpen(false);
+                    }}
+                  >
+                    <FlagIcon code={LANGUAGE_FLAG_CODES[code]} size="sm" />
+                    <span>{LANGUAGE_NAMES[code]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <button

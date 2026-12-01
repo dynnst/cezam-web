@@ -1,11 +1,19 @@
 export type SupportedLang = 'tr' | 'en' | 'ru' | 'fa' | 'ar';
 
 export const LANGUAGE_NAMES: Record<SupportedLang, string> = {
-  tr: '🇹🇷 Türkçe',
-  en: '🇬🇧 English',
-  ru: '🇷🇺 Русский',
-  fa: '🇮🇷 فارسی',
-  ar: '🇸🇦 العربية',
+  tr: 'Türkçe',
+  en: 'English',
+  ru: 'Русский',
+  fa: 'فارسی',
+  ar: 'العربية',
+};
+
+export const LANGUAGE_FLAG_CODES: Record<SupportedLang, string> = {
+  tr: 'TR',
+  en: 'GB',
+  ru: 'RU',
+  fa: 'IR',
+  ar: 'SA',
 };
 
 export function isRtlLanguage(lang: SupportedLang): boolean {
@@ -49,6 +57,8 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     seaman: 'Gemi Adamı',
     country: 'Ülke',
     manual_country: 'Ülke (manuel)',
+    search_country: 'Ülke veya ISO kodu ara...',
+    no_country_found: 'Ülke bulunamadı',
     birth_date: 'Doğum Tarihi',
     person_type: 'Kişi Tipi',
     person_type_auto: 'Kişi Tipi (otomatik)',
@@ -167,6 +177,8 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     seaman: "Seaman's Book",
     country: 'Country',
     manual_country: 'Country (manual)',
+    search_country: 'Search country or ISO code...',
+    no_country_found: 'No country found',
     birth_date: 'Date of Birth',
     person_type: 'Person Type',
     person_type_auto: 'Person Type (automatic)',
@@ -285,6 +297,8 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     seaman: 'Книжка моряка',
     country: 'Страна',
     manual_country: 'Страна (вручную)',
+    search_country: 'Поиск страны или кода ISO...',
+    no_country_found: 'Страна не найдена',
     birth_date: 'Дата рождения',
     person_type: 'Тип лица',
     person_type_auto: 'Тип лица (авто)',
@@ -403,6 +417,8 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     seaman: 'دفترچه دریانورد',
     country: 'کشور',
     manual_country: 'کشور (دستی)',
+    search_country: 'جستجوی کشور یا کد ISO...',
+    no_country_found: 'کشوری یافت نشد',
     birth_date: 'تاریخ تولد',
     person_type: 'نوع شخص',
     person_type_auto: 'نوع شخص (خودکار)',
@@ -521,6 +537,8 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     seaman: 'دفتر بحار',
     country: 'الدولة',
     manual_country: 'الدولة (يدوي)',
+    search_country: 'ابحث عن الدولة أو رمز ISO...',
+    no_country_found: 'لم يتم العثور على دولة',
     birth_date: 'تاريخ الميلاد',
     person_type: 'نوع الشخص',
     person_type_auto: 'نوع الشخص (تلقائي)',

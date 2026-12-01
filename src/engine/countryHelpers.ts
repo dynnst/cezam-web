@@ -319,16 +319,30 @@ export function countriesForSelection(countryNames: string[]): string[] {
   return [...priority, ...remaining];
 }
 
-export function countryDisplayName(country: string, lang = 'tr'): string {
-  const code = COUNTRY_CODES[country];
-  if (!code) return country;
+export interface CountryMeta {
+  value: string;
+  code: string;
+  localizedName: string;
+}
+
+export function getCountryMeta(country: string, lang = 'tr'): CountryMeta {
+  const code = COUNTRY_CODES[country] ?? '';
+  if (!code) {
+    return { value: country, code: '', localizedName: country };
+  }
   try {
     const regionNames = new Intl.DisplayNames([lang], { type: 'region' });
     const localized = code === 'EU' || code === 'UN' ? country : regionNames.of(code) ?? country;
-    return `${flagEmoji(code)}  ${code} — ${localized}`;
+    return { value: country, code, localizedName: localized };
   } catch {
-    return `${flagEmoji(code)}  ${code} — ${country}`;
+    return { value: country, code, localizedName: country };
   }
+}
+
+export function countryDisplayName(country: string, lang = 'tr'): string {
+  const { code, localizedName } = getCountryMeta(country, lang);
+  if (!code) return country;
+  return `${flagEmoji(code)}  ${code} — ${localizedName}`;
 }
 
 const A_GROUP = new Set([

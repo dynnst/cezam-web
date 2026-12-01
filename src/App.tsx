@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Calculator, Plus, Trash2 } from 'lucide-react';
 import { AccountModal } from './components/AccountModal';
 import { AdminUsersModal } from './components/AdminUsersModal';
+import { CountrySelect } from './components/CountrySelect';
 import { DateInput } from './components/DateInput';
 import { HeaderBar } from './components/HeaderBar';
 import { PlansModal } from './components/PlansModal';
 import { PrintDialogModal } from './components/PrintDialogModal';
 import { ResultCard } from './components/ResultCard';
 import { SystemSettingsModal } from './components/SystemSettingsModal';
-import { countriesForSelection, countryDisplayName } from './engine/countryHelpers';
+import { countriesForSelection } from './engine/countryHelpers';
 import { formatDate, isAfter, isChildOn, parseDate, todayUtc } from './engine/dateUtils';
 import {
   createEmptyCezamData,
@@ -507,17 +508,12 @@ export function App() {
             <div className="field">
               <label>{tr(lang, 'country')}</label>
               {selectableCountries.length > 0 ? (
-                <select
-                  className="select"
+                <CountrySelect
+                  countries={selectableCountries}
                   value={country || selectableCountries[0]}
-                  onChange={(e) => setCountry(e.target.value)}
-                >
-                  {selectableCountries.map((c) => (
-                    <option key={c} value={c}>
-                      {countryDisplayName(c, lang)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCountry}
+                  lang={lang}
+                />
               ) : (
                 <input
                   type="text"

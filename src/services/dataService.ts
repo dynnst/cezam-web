@@ -1,3 +1,5 @@
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { firestoreDb } from '../config/firebase';
 import { createEmptyCezamData, parseCezamData } from '../engine/penaltyCalculator';
 import type { CezamData, ManualCalculationSettings, PrintAuthoritySettings } from '../types/cezam';
 
@@ -114,4 +116,38 @@ export function loadSavedLanguage(): string {
 
 export function saveLanguage(lang: string): void {
   localStorage.setItem(STORAGE_KEYS.language, lang);
+}
+
+export interface RemotePublicSettings {
+  params?: CezamData['params'];
+  exchange?: Record<string, number>;
+  defterPrice?: number;
+  visaFee?: number;
+  manualSettings?: ManualCalculationSettings;
+  authoritySettings?: PrintAuthoritySettings;
+}
+
+export async function loadPublicSettingsFromFirestore(): Promise<RemotePublicSettings | null> {
+  try {
+    const snap = await getDoc(doc(firestoreDb, 'settings', 'public'));
+    if (!snap.exists()) return null;
+    return snap.data() as RemotePublicSettings;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePublicSettingsToFirestore(
+  payload: RemotePublicSettings,
+  updatedByEmail: string
+): Promise<void> {
+  await setDoc(
+    doc(firestoreDb, 'settings', 'public'),
+    {
+      ...payload,
+      updatedAt: serverTimestamp(),
+      updatedBy: updatedByEmail,
+    },
+    { merge: true }
+  );
 }

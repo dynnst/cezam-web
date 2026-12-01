@@ -138,11 +138,12 @@ export interface PlanDefinition {
 }
 
 export interface LocalUserRecord {
+  uid?: string;
   email: string;
   name?: string;
   picture?: string;
-  authProvider?: 'google' | 'password' | 'activation';
-  password: string;
+  authProvider?: 'google' | 'password';
+  password?: string;
   role: 'admin' | 'user';
   planCode: PlanCode;
   planName: string;
@@ -150,4 +151,14 @@ export interface LocalUserRecord {
   subscriptionExpiresAtIso: string;
   usedToday: number;
   lastUsageDate: string; // YYYY-MM-DD
+}
+
+export interface InviteRecord {
+  email: string;
+  planCode: PlanCode;
+  planName: string;
+  role: 'admin' | 'user';
+  dailyLimit: number;
+  days: number;
+  subscriptionExpiresAtIso: string;
 }

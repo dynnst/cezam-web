@@ -65,7 +65,7 @@ export const PlansModal: React.FC<PlansModalProps> = ({
             );
           })}
           <p style={{ fontSize: 12.5, color: '#5a697d', marginTop: 12, marginBottom: 0 }}>
-            Admin tarafından size verilen aktivasyon kodunu Hesap penceresinden girerek paketinizi cihazınızda tanımlayabilirsiniz.
+            Paket yükseltme ve ek kota tanımlamaları Admin tarafından doğrudan veritabanı üzerinden Gmail hesabınıza yapılır.
           </p>
         </div>
         <div className="modal-foot">

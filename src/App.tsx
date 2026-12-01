@@ -31,13 +31,18 @@ import {
   loadInitialCezamData,
   loadManualSettings,
   loadPrintAuthority,
+  loadPublicSettingsFromFirestore,
   loadSavedLanguage,
   saveCustomCezamData,
   saveLanguage,
   saveManualSettings,
   savePrintAuthority,
+  savePublicSettingsToFirestore,
 } from './services/dataService';
-import { consumeCalculationQuota, getCurrentUser } from './services/quotaAuthService';
+import {
+  consumeFirestoreQuota,
+  subscribeFirebaseUser,
+} from './services/firebaseAuthService';
 import type {
   CezamData,
   DateRange,
@@ -67,7 +72,8 @@ export function App() {
   );
   const [visaFee, setVisaFee] = useState<number>(0);
 
-  const [currentUser, setCurrentUser] = useState<LocalUserRecord | null>(() => getCurrentUser());
+  const [currentUser, setCurrentUser] = useState<LocalUserRecord | null>(null);
+  const [calculating, setCalculating] = useState(false);
 
   // Form states
   const [entryExitRows, setEntryExitRows] = useState<EntryExitRow[]>([
@@ -103,16 +109,43 @@ export function App() {
   }, [lang]);
 
   useEffect(() => {
-    loadInitialCezamData().then((loaded) => {
-      setData(loaded);
-      const list = countriesForSelection(getAllCountries(loaded));
-      if (list.length > 0) {
-        setCountry((prev) => prev || list[0]);
+    const unsub = subscribeFirebaseUser(
+      (user) => setCurrentUser(user),
+      (err) => console.error('Firebase auth init error:', err)
+    );
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    Promise.all([loadInitialCezamData(), loadPublicSettingsFromFirestore()]).then(
+      ([loaded, remote]) => {
+        let merged = loaded;
+        if (remote) {
+          merged = {
+            ...loaded,
+            params: remote.params ?? loaded.params,
+            exchange: remote.exchange ?? loaded.exchange,
+            defterPrice:
+              typeof remote.defterPrice === 'number' ? remote.defterPrice : loaded.defterPrice,
+          };
+          if (typeof remote.visaFee === 'number') {
+            setVisaFee(remote.visaFee);
+          } else if (loaded.tgvh.length > 0) {
+            setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
+          }
+          if (remote.manualSettings) setManualSettings(remote.manualSettings);
+          if (remote.authoritySettings) setAuthoritySettings(remote.authoritySettings);
+        } else if (loaded.tgvh.length > 0) {
+          setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
+        }
+
+        setData(merged);
+        const list = countriesForSelection(getAllCountries(merged));
+        if (list.length > 0) {
+          setCountry((prev) => prev || list[0]);
+        }
       }
-      if (loaded.tgvh.length > 0) {
-        setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
-      }
-    });
+    );
   }, []);
 
   const showToast = (msgOrKey: string) => {
@@ -191,7 +224,8 @@ export function App() {
     return translated === rawErr ? rawErr : translated;
   };
 
-  const handleCalculate = () => {
+  const handleCalculate = async () => {
+    if (calculating) return;
     setError(null);
     try {
       const parsedRanges: DateRange[] = entryExitRows.map((row, index) => {
@@ -278,14 +312,19 @@ export function App() {
         data
       );
 
-      // Kota ve Oturum Kontrolu
-      const quota = consumeCalculationQuota();
+      // Firebase Kota ve Oturum Kontrolu
+      if (!currentUser?.uid) {
+        showToast('msg_login_required');
+        setShowAccount(true);
+        return;
+      }
+
+      setCalculating(true);
+      const quota = await consumeFirestoreQuota(currentUser.uid);
       if (!quota.allowed) {
+        showToast(quota.reasonKey);
         if (quota.reasonKey === 'msg_login_required') {
-          showToast('msg_login_required');
           setShowAccount(true);
-        } else {
-          showToast(quota.reasonKey);
         }
         return;
       }
@@ -297,6 +336,8 @@ export function App() {
       const msg = err instanceof Error ? err.message : String(err);
       setResult(null);
       setError(localizeError(msg));
+    } finally {
+      setCalculating(false);
     }
   };
 
@@ -530,9 +571,9 @@ export function App() {
           </div>
 
           <div style={{ marginTop: 18 }}>
-            <button type="button" className="btn btn-primary" onClick={handleCalculate}>
+            <button type="button" disabled={calculating} className="btn btn-primary" onClick={handleCalculate}>
               <Calculator size={18} />
-              {tr(lang, 'calculate')}
+              {calculating ? 'Hesaplanıyor...' : tr(lang, 'calculate')}
             </button>
           </div>
         </section>
@@ -584,7 +625,6 @@ export function App() {
           lang={lang}
           onClose={() => setShowAdminUsers(false)}
           onNotify={showToast}
-          onRefreshCurrentUser={() => setCurrentUser(getCurrentUser())}
         />
       )}
 
@@ -597,7 +637,7 @@ export function App() {
           authoritySettings={authoritySettings}
           onClose={() => setShowSettings(false)}
           onNotify={showToast}
-          onSave={(next) => {
+          onSave={async (next) => {
             setData(next.data);
             saveCustomCezamData(next.data);
             setVisaFee(next.visaFee);
@@ -605,6 +645,21 @@ export function App() {
             saveManualSettings(next.manualSettings);
             setAuthoritySettings(next.authoritySettings);
             savePrintAuthority(next.authoritySettings);
+            try {
+              await savePublicSettingsToFirestore(
+                {
+                  params: next.data.params,
+                  exchange: next.data.exchange,
+                  defterPrice: next.data.defterPrice,
+                  visaFee: next.visaFee,
+                  manualSettings: next.manualSettings,
+                  authoritySettings: next.authoritySettings,
+                },
+                currentUser?.email ?? 'admin'
+              );
+            } catch (err) {
+              console.error('Firestore settings sync error:', err);
+            }
           }}
         />
       )}

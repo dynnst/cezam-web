@@ -1,18 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Info, KeyRound, LogIn, LogOut, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { ADMIN_EMAIL, getGoogleClientId } from '../config/authConfig';
+import React, { useState } from 'react';
+import { LogIn, LogOut, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { ADMIN_EMAIL } from '../config/authConfig';
 import { type SupportedLang, tr, trValue } from '../i18n/translations';
 import {
-  loadGoogleIdentityScript,
-  parseAndVerifyGoogleIdToken,
-} from '../services/googleAuthService';
-import {
-  loginUser,
-  loginWithGoogleProfile,
-  logoutUser,
-  redeemActivationCode,
-  registerUser,
-} from '../services/quotaAuthService';
+  loginFirebaseWithEmail,
+  loginFirebaseWithGoogle,
+  logoutFirebase,
+  registerFirebaseWithEmail,
+} from '../services/firebaseAuthService';
 import type { LocalUserRecord } from '../types/cezam';
 
 interface AccountModalProps {
@@ -24,6 +19,26 @@ interface AccountModalProps {
   onNotify: (msg: string) => void;
 }
 
+function mapFirebaseAuthError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password') || msg.includes('auth/user-not-found')) {
+    return 'E-posta veya şifre hatalı.';
+  }
+  if (msg.includes('auth/email-already-in-use')) {
+    return 'Bu e-posta adresi zaten kayıtlı.';
+  }
+  if (msg.includes('auth/weak-password')) {
+    return 'Şifre en az 6 karakter olmalıdır.';
+  }
+  if (msg.includes('auth/popup-closed-by-user')) {
+    return 'Google giriş penceresi kapatıldı.';
+  }
+  if (msg.includes('auth/unauthorized-domain')) {
+    return 'Bu alan adı Firebase Yetkili Alan Adları listesinde tanımlı değil.';
+  }
+  return msg;
+}
+
 export const AccountModal: React.FC<AccountModalProps> = ({
   lang,
   currentUser,
@@ -32,116 +47,66 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onOpenPlans,
   onNotify,
 }) => {
-  const [mode, setMode] = useState<'login' | 'register' | 'activate'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [activationCode, setActivationCode] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [googleStatus, setGoogleStatus] = useState<'idle' | 'ready' | 'unconfigured' | 'error'>(
-    'idle'
-  );
-  const googleBtnRef = useRef<HTMLDivElement>(null);
 
-  const clientId = getGoogleClientId();
   const isAdmin = currentUser?.role === 'admin' || currentUser?.planCode === 'admin';
   const remaining =
     currentUser && currentUser.dailyLimit > 0
       ? Math.max(0, currentUser.dailyLimit - currentUser.usedToday)
       : 0;
 
-  useEffect(() => {
-    if (currentUser) return;
-    if (!clientId) {
-      setGoogleStatus('unconfigured');
-      return;
-    }
-
-    let cancelled = false;
-    loadGoogleIdentityScript()
-      .then(() => {
-        if (cancelled || !googleBtnRef.current || !window.google?.accounts?.id) return;
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (resp) => {
-            try {
-              if (!resp.credential) {
-                setError('Google kimlik doğrulaması tamamlanamadı.');
-                return;
-              }
-              const profile = parseAndVerifyGoogleIdToken(resp.credential, clientId);
-              const signedIn = loginWithGoogleProfile(profile);
-              onUserChanged(signedIn);
-              onNotify(trValue(lang, 'msg_login_success', `${signedIn.email} (${signedIn.planName})`));
-              onClose();
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'Google girişi başarısız.');
-            }
-          },
-        });
-        googleBtnRef.current.innerHTML = '';
-        window.google.accounts.id.renderButton(googleBtnRef.current, {
-          theme: 'outline',
-          size: 'large',
-          text: 'signin_with',
-          shape: 'rectangular',
-          width: 340,
-          locale: lang,
-        });
-        setGoogleStatus('ready');
-      })
-      .catch(() => {
-        if (!cancelled) setGoogleStatus('error');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [clientId, currentUser, lang, onClose, onNotify, onUserChanged]);
-
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleLogin = async () => {
     setError(null);
-    const res = loginUser(email, password);
-    if (!res.ok) {
-      setError(res.error === 'msg_credentials' ? tr(lang, 'msg_credentials') : res.error);
-      return;
+    setBusy(true);
+    try {
+      const user = await loginFirebaseWithGoogle();
+      onUserChanged(user);
+      onNotify(trValue(lang, 'msg_login_success', `${user.email} (${user.planName})`));
+      onClose();
+    } catch (err) {
+      setError(mapFirebaseAuthError(err));
+    } finally {
+      setBusy(false);
     }
-    onUserChanged(res.user);
-    onNotify(trValue(lang, 'msg_login_success', res.user.planName));
-    onClose();
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = registerUser(email, password, 'standard');
-    if (!res.ok) {
-      setError(res.error);
+    if (!email.trim() || !password) {
+      setError(tr(lang, 'msg_credentials'));
       return;
     }
-    onUserChanged(res.user);
-    onNotify(trValue(lang, 'msg_login_success', res.user.planName));
-    onClose();
-  };
-
-  const handleActivate = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    const res = redeemActivationCode(activationCode);
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    setBusy(true);
+    try {
+      const user =
+        mode === 'login'
+          ? await loginFirebaseWithEmail(email, password)
+          : await registerFirebaseWithEmail(email, password);
+      onUserChanged(user);
+      onNotify(trValue(lang, 'msg_login_success', `${user.email} (${user.planName})`));
+      onClose();
+    } catch (err) {
+      setError(mapFirebaseAuthError(err));
+    } finally {
+      setBusy(false);
     }
-    onUserChanged(res.user);
-    onNotify(`Paket aktive edildi: ${res.user.email} (${res.user.planName})`);
-    onClose();
   };
 
-  const handleLogout = () => {
-    logoutUser();
-    onUserChanged(null);
-    onNotify(tr(lang, 'msg_logout'));
-    onClose();
+  const handleLogout = async () => {
+    setBusy(true);
+    try {
+      await logoutFirebase();
+      onUserChanged(null);
+      onNotify(tr(lang, 'msg_logout'));
+      onClose();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -157,21 +122,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         <div className="modal-body">
           {currentUser ? (
             <div>
-              {currentUser.picture && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                {currentUser.picture && (
                   <img
                     src={currentUser.picture}
                     alt={currentUser.name || currentUser.email}
                     style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid #dce4f0' }}
                   />
-                  <div>
-                    <div style={{ fontWeight: 800, fontSize: 15 }}>
-                      {currentUser.name || currentUser.email}
-                    </div>
-                    <div style={{ fontSize: 12.5, color: '#5a697d' }}>{currentUser.email}</div>
+                )}
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: 15 }}>
+                    {currentUser.name || currentUser.email}
                   </div>
+                  <div style={{ fontSize: 12.5, color: '#5a697d' }}>{currentUser.email}</div>
                 </div>
-              )}
+              </div>
 
               <div className="result-row">
                 <span className="result-label">{tr(lang, 'signed_in')}</span>
@@ -188,6 +153,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               <div className="result-row">
                 <span className="result-label">{tr(lang, 'plan')}</span>
                 <span className="result-value">{currentUser.planName}</span>
+              </div>
+              <div className="result-row">
+                <span className="result-label">Abonelik Bitiş</span>
+                <span className="result-value">{currentUser.subscriptionExpiresAtIso.slice(0, 10)}</span>
               </div>
 
               {isAdmin ? (
@@ -217,85 +186,41 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   </div>
                 </>
               )}
-
-              <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid #dce4f0' }}>
-                <form onSubmit={handleActivate}>
-                  <div className="field">
-                    <label>
-                      <KeyRound size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                      Admin Aktivasyon Kodu ile Paket Tanımla / Yükselt
-                    </label>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <input
-                        type="text"
-                        className="input"
-                        placeholder="CEZAM1...."
-                        value={activationCode}
-                        onChange={(e) => setActivationCode(e.target.value)}
-                      />
-                      <button type="submit" className="btn btn-secondary" style={{ whiteSpace: 'nowrap' }}>
-                        Uygula
-                      </button>
-                    </div>
-                  </div>
-                </form>
-                {error && <div className="error-banner" style={{ marginTop: 10 }}>{error}</div>}
-              </div>
             </div>
           ) : (
             <div>
-              {/* GOOGLE (GMAIL) ILE GIRIS ALANI */}
-              <div
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleGoogleLogin}
+                className="btn btn-secondary"
                 style={{
-                  background: '#f8fafc',
-                  border: '1px solid #dce4f0',
-                  borderRadius: 12,
-                  padding: 12,
+                  width: '100%',
+                  padding: '11px 16px',
                   marginBottom: 14,
-                  textAlign: 'center',
+                  background: '#fff',
+                  borderColor: '#cbd5e1',
+                  fontSize: 14.5,
+                  justifyContent: 'center',
                 }}
               >
-                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
-                  Gmail / Google Hesabı ile Hızlı Giriş
-                </div>
-                {clientId ? (
-                  <>
-                    <div
-                      ref={googleBtnRef}
-                      style={{ display: 'flex', justifyContent: 'center', minHeight: 40 }}
-                    />
-                    {googleStatus === 'error' && (
-                      <div style={{ fontSize: 12, color: '#dc2626', marginTop: 6 }}>
-                        Google giriş servisi yüklenemedi. E-posta/Şifre ile giriş yapabilirsiniz.
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: '#475569',
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 8,
-                      textAlign: 'left',
-                    }}
-                  >
-                    <Info size={16} style={{ flexShrink: 0, marginTop: 2, color: '#0a7cff' }} />
-                    <span>
-                      Gmail ile tek tık giriş için <strong>Google OAuth Client ID</strong> tanımlanması gerekir.
-                      İlk açılışta Admin (<code>{ADMIN_EMAIL}</code>) olarak <strong>Kayıt Ol</strong> sekmesinden
-                      veya GitHub Variables üzerinden Client ID ekleyebilirsiniz.
-                    </span>
-                  </div>
-                )}
-              </div>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#EA4335"
+                    d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12z"
+                  />
+                </svg>
+                {busy ? 'Bağlanıyor...' : 'Google (Gmail) ile Giriş Yap'}
+              </button>
 
               <div className="tabs">
                 <button
                   type="button"
                   className={`tab-btn ${mode === 'login' ? 'active' : ''}`}
-                  onClick={() => { setMode('login'); setError(null); }}
+                  onClick={() => {
+                    setMode('login');
+                    setError(null);
+                  }}
                 >
                   <LogIn size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
                   {tr(lang, 'login')}
@@ -303,78 +228,50 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <button
                   type="button"
                   className={`tab-btn ${mode === 'register' ? 'active' : ''}`}
-                  onClick={() => { setMode('register'); setError(null); }}
+                  onClick={() => {
+                    setMode('register');
+                    setError(null);
+                  }}
                 >
                   <UserPlus size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
                   Kayıt Ol
-                </button>
-                <button
-                  type="button"
-                  className={`tab-btn ${mode === 'activate' ? 'active' : ''}`}
-                  onClick={() => { setMode('activate'); setError(null); }}
-                >
-                  <KeyRound size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                  Aktivasyon Kodu
                 </button>
               </div>
 
               {error && <div className="error-banner">{error}</div>}
 
-              {mode === 'activate' ? (
-                <form onSubmit={handleActivate} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div className="field">
-                    <label>Admin Tarafından Verilen Aktivasyon Kodu</label>
-                    <textarea
-                      className="textarea"
-                      rows={3}
-                      placeholder="CEZAM1...."
-                      value={activationCode}
-                      onChange={(e) => setActivationCode(e.target.value)}
-                    />
-                  </div>
-                  <button type="submit" className="btn btn-primary">
-                    Kodu Doğrula ve Giriş Yap
-                  </button>
-                </form>
-              ) : (
-                <form
-                  onSubmit={mode === 'login' ? handleLogin : handleRegister}
-                  style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-                >
-                  <div className="field">
-                    <label>{tr(lang, 'email')}</label>
-                    <input
-                      type="email"
-                      className="input"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="adiniz@gmail.com"
-                    />
-                  </div>
-                  <div className="field">
-                    <label>{tr(lang, 'password')}</label>
-                    <input
-                      type="password"
-                      className="input"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="En az 6 karakter"
-                    />
-                  </div>
-                  <button type="submit" className="btn btn-primary">
-                    {mode === 'login' ? tr(lang, 'login') : 'Hesap Oluştur'}
-                  </button>
+              <form onSubmit={handleEmailSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="field">
+                  <label>{tr(lang, 'email')}</label>
+                  <input
+                    type="email"
+                    className="input"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="adiniz@gmail.com"
+                  />
+                </div>
+                <div className="field">
+                  <label>{tr(lang, 'password')}</label>
+                  <input
+                    type="password"
+                    className="input"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="En az 6 karakter"
+                  />
+                </div>
+                <button type="submit" disabled={busy} className="btn btn-primary">
+                  {mode === 'login' ? tr(lang, 'login') : 'Hesap Oluştur'}
+                </button>
+              </form>
 
-                  {mode === 'register' && (
-                    <div style={{ fontSize: 12, color: '#5a697d', display: 'flex', gap: 6, alignItems: 'center' }}>
-                      <ShieldCheck size={14} style={{ color: '#0a7cff', flexShrink: 0 }} />
-                      <span>
-                        <code>{ADMIN_EMAIL}</code> adresi sistem yöneticisi (Admin) olarak tanımlıdır.
-                      </span>
-                    </div>
-                  )}
-                </form>
-              )}
+              <div style={{ fontSize: 12, color: '#5a697d', display: 'flex', gap: 6, alignItems: 'center', marginTop: 10 }}>
+                <ShieldCheck size={14} style={{ color: '#0a7cff', flexShrink: 0 }} />
+                <span>
+                  Admin hesabı (<code>{ADMIN_EMAIL}</code>) Google ile Giriş yaptığında sınırsız yetkiyle açılır.
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -393,6 +290,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           {currentUser && (
             <button
               type="button"
+              disabled={busy}
               className="btn btn-danger-outline"
               onClick={handleLogout}
             >

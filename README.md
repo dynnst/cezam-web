@@ -1,18 +1,15 @@
-# CEZAM Web (React) — Sunucusuz Vize İhlal Hesaplayıcı
+# CEZAM Web (React) — Vize İhlal ve Para Cezası Hesaplayıcı
 
-Bu proje, mobil CEZAM hesaplayıcısının (`mobile/cezam_calculator`) **React + TypeScript + Vite** ile hazırlanmış, **veritabanı ve harici sunucu adresi gerektirmeyen** statik web sürümüdür. Doğrudan **GitHub Pages** üzerinden yayınlanmak üzere tasarlanmıştır.
+Bu proje, CEZAM hesaplayıcısının **React + TypeScript + Vite** ve **Firebase (Authentication + Cloud Firestore)** altyapısı ile hazırlanmış web sürümüdür. **GitHub Pages** üzerinden yayınlanır; kimlik doğrulama, günlük sorgu kotaları ve kullanıcı yetkileri tüm tarayıcı/cihazlarda ortak Firestore veritabanından yönetilir.
 
 ## Özellikler
-- **%100 Sunucusuz & Veritabanısız:** Tüm ülke/vize kuralları, döviz kurları, defter/TGVH tutarları ve tahdit kodları `public/data/cezam_data.json` dosyasından okunur.
-- **2026 Güncel Parametreler:** `V-137` idari para cezası (`20.605 TL`), `F Grubu` 9. gün katsayısı (`467,60 TL`), `G Grubu` Kabahatler m.32 tabanı (`1.854 TL`) ve güncel `A–G` ülke grupları.
-- **Gerçek Hesaplar & Gmail (Google) ile Giriş:**
-  - Tüm test hesapları kaldırılmıştır.
+- **Firebase Auth + Cloud Firestore (Spark Ücretsiz Plan):**
+  - Kullanıcılar **Google (Gmail)** veya **E-posta + Şifre** ile giriş yapabilir.
+  - Tüm kullanıcıların günlük kotaları tarayıcı bağımsız olarak Firestore `users/{uid}` belgesinde UTC gününe göre atomik sunucu zamanıyla tutulur.
   - **Admin hesabı:** `dynnst@gmail.com` (Google ile girişte otomatik Sınırsız Admin yetkisi alır).
   - Paketler: `Standart (1/gün)`, `Gümüş (3/gün)`, `Altın (5/gün)`, `Admin (Sınırsız)`.
-  - Admin **Kullanıcı Yönetimi** ekranından kullanıcı tanımlayabilir ve imzalı **Aktivasyon Kodu (`CEZAM1...`)** üretebilir.
-- **Google (Gmail) Giriş Kurulumu:**
-  1. Google Cloud Console'dan **OAuth 2.0 Web Client ID** oluşturun (`Authorized JavaScript origins`: `https://dynnst.github.io` ve `http://localhost:5173`).
-  2. GitHub repo → **Settings → Secrets and variables → Actions → Variables** altına `VITE_GOOGLE_CLIENT_ID` olarak ekleyin (veya `src/config/authConfig.ts` içine yazın).
+  - Admin **Kullanıcı Yönetimi** ekranından sisteme girmiş tüm kullanıcıları canlı görebilir, paket/yetki atayabilir ve henüz girmemiş e-posta adresleri için ön yetki tanımlayabilir (`invites/{email}`).
+- **Canlı Sistem Parametreleri (`settings/public`):** Döviz kurları, defter/vize harçları, `V-137` / `TGVH` / `F9` / `G` parametreleri, ülke tanımları ve yetkili kişi ayarları Admin tarafından güncellendiğinde tüm kullanıcılara Firestore üzerinden canlı yansır.
 - **5 Dil Desteği:** Türkçe, English, Русский, فارسی (RTL), العربية (RTL).
 - **Resmi A4 Tutanak / PDF Çıktısı:** Sadece Admin kullanıcıları hesaplama sonucunda A4 formatında Türkçe/İngilizce işlem ve tebliğ formlarını yazdırabilir veya PDF olarak kaydedebilir.
 
@@ -24,12 +21,7 @@ npm run dev
 npm run build
 ```
 
-## GitHub Pages ile Yayınlama
-1. GitHub'da yeni ve temiz bir repo oluşturun (ör. `cezam-web`).
-2. Bu klasörü o repoya push edin:
-   ```bash
-   git remote add origin https://github.com/<KULLANICI_ADINIZ>/cezam-web.git
-   git push -u origin main
-   ```
-3. GitHub'da **Settings → Pages → Source** bölümünden **GitHub Actions** seçeneğini aktif edin.
-4. `.github/workflows/deploy_web.yml` otomatik olarak testleri çalıştırır, projeyi derler ve yayınlar.
+## Firebase ve GitHub Pages Yayınlama
+1. Firebase projesinde (`cezam-web`) **Authentication** (Google + Email/Password) ve **Cloud Firestore** aktifleştirilir.
+2. `firestore.rules` güvenlik kuralları Firestore Console üzerinden yayınlanır.
+3. GitHub repo **Settings → Pages → Source** bölümünden **GitHub Actions** seçilir; `main` dalına yapılan her push `.github/workflows/deploy_web.yml` ile otomatik test edilip derlenerek yayınlanır.

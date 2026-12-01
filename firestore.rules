@@ -1,0 +1,450 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (CEZAM Web Application)
+// ===============================================================
+//
+// Collection: users/{uid}
+// Document ID: Firebase Auth UID (string, 1..128 chars)
+// Fields:
+//   - uid: string (required, immutable, == docId)
+//   - email: string (required, lowercased valid email, immutable for non-admin)
+//   - name: string (required, 0..120 chars)
+//   - picture: string | null (optional/nullable, empty or http(s) URL <= 2048 chars)
+//   - authProvider: string (required, 'google' | 'password')
+//   - role: string (required, 'admin' | 'user', immutable for non-admin)
+//   - planCode: string (required, 'standard' | 'silver' | 'gold' | 'admin', immutable for non-admin)
+//   - planName: string (required, 1..64 chars, immutable for non-admin)
+//   - dailyLimit: int (required, 1=standard, 3=silver, 5=gold, 0=admin/unlimited, immutable for non-admin)
+//   - usedToday: int (required, >= 0, <= 100000)
+//   - lastUsageAt: timestamp (required, server time on quota consumption)
+//   - lastUsageDate: string (required, YYYY-MM-DD, 10 chars)
+//   - subscriptionExpiresAt: timestamp (required, immutable for non-admin)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// Collection: invites/{email}
+// Document ID: Lowercased email address (string, 3..254 chars)
+// Fields:
+//   - planCode: string (required, 'standard' | 'silver' | 'gold' | 'admin')
+//   - email: string (optional, lowercased email == docId)
+//   - planName: string (optional, 1..64 chars)
+//   - role: string (optional, matches planCode: 'admin' for 'admin', else 'user')
+//   - dailyLimit: int (optional, matches planCode: 1/3/5/0)
+//   - days: int (optional, 1..3650)
+//   - subscriptionExpiresAt: timestamp (optional)
+//   - createdBy: string (optional, 1..128 chars)
+//   - createdAt: timestamp (optional, timestamp)
+//   - updatedAt: timestamp (optional, timestamp)
+//
+// Collection: settings/{docId}
+// Document ID: 'public' (publicly readable calculator config) or admin-only docId
+// Fields (optional, validated by type & size):
+//   - version: int (1..100000)
+//   - generatedAt: string | timestamp | null
+//   - params: map { v137IdariCeza, fGrubuDay9Kat, kabahatlerM32Ceza }
+//   - exchange: map (<= 50 entries)
+//   - defterPrice: number (>= 0)
+//   - visaFee: number (>= 0)
+//   - tgvh: list (<= 100 items)
+//   - uvr: list (<= 5000 items)
+//   - auh: list (<= 500 items)
+//   - tkod: list (<= 500 items)
+//   - embeddedCountries: list (<= 500 items)
+//   - countries: list (<= 500 items)
+//   - manualSettings: map { oneTime, longStay, firstMonth, monthStep, dayStart, dayStep, currency }
+//   - authoritySettings / authority: map { borderGate, valilik, buro, officerTitle, legalNoticeText, legalAppealText }
+//   - updatedAt: timestamp
+//   - updatedBy: string (<= 254 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Authentication & Authorization Helpers
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase user
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user has a verified email address claim
+    function isEmailVerified() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email is string;
+    }
+
+    // Return the caller's lowercased email from the verified/auth token
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    // Root super-admin check (verified dynnst@gmail.com)
+    function isSuperAdmin() {
+      return isEmailVerified() && authEmailLower() == 'dynnst@gmail.com';
+    }
+
+    // Verified admin check: root super-admin OR verified user with role == 'admin' in users/{uid}
+    function isVerifiedAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             (
+               ('email' in request.auth.token &&
+                request.auth.token.email is string &&
+                request.auth.token.email.lower() == 'dynnst@gmail.com') ||
+               (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+             );
+    }
+
+    // Check if the caller is the owner of the given user document ID
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ===============================================================
+    // Generic Schema & Field Validation Helpers
+    // ===============================================================
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalUrlOrEmpty(val, maxLen) {
+      return val == null ||
+             (val is string &&
+              val.size() <= maxLen &&
+              (val == '' || val.matches("^https://.*") || val.matches("^http://.*")));
+    }
+
+    function isValidIsoDateOnly(dateStr) {
+      return dateStr is string &&
+             dateStr.size() == 10 &&
+             dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    function isSameUtcDay(ts1, ts2) {
+      return ts1.year() == ts2.year() &&
+             ts1.month() == ts2.month() &&
+             ts1.day() == ts2.day();
+    }
+
+    // ===============================================================
+    // Plan & Role Mapping Helpers
+    // ===============================================================
+
+    function isValidPlanCode(planCode) {
+      return planCode is string &&
+             planCode in ['standard', 'silver', 'gold', 'admin'];
+    }
+
+    function expectedDailyLimit(planCode) {
+      return planCode == 'standard' ? 1
+           : planCode == 'silver' ? 3
+           : planCode == 'gold' ? 5
+           : 0;
+    }
+
+    function expectedRoleForPlan(planCode) {
+      return planCode == 'admin' ? 'admin' : 'user';
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      let allowedFields = [
+        'uid', 'email', 'name', 'picture', 'authProvider',
+        'role', 'planCode', 'planName', 'dailyLimit',
+        'usedToday', 'lastUsageAt', 'lastUsageDate',
+        'subscriptionExpiresAt', 'createdAt', 'updatedAt'
+      ];
+      let requiredFields = [
+        'uid', 'email', 'name', 'authProvider',
+        'role', 'planCode', 'planName', 'dailyLimit',
+        'usedToday', 'lastUsageAt', 'lastUsageDate',
+        'subscriptionExpiresAt', 'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, requiredFields) &&
+             data.uid is string &&
+             data.uid == uid &&
+             data.uid.size() > 0 &&
+             data.uid.size() <= 128 &&
+             isValidEmail(data.email) &&
+             data.email == data.email.lower() &&
+             data.name is string &&
+             data.name.size() <= 120 &&
+             (!('picture' in data) || isValidOptionalUrlOrEmpty(data.picture, 2048)) &&
+             data.authProvider is string &&
+             data.authProvider in ['google', 'password'] &&
+             data.role is string &&
+             data.role in ['admin', 'user'] &&
+             isValidPlanCode(data.planCode) &&
+             data.planName is string &&
+             data.planName.size() >= 1 &&
+             data.planName.size() <= 64 &&
+             data.dailyLimit is int &&
+             data.dailyLimit >= 0 &&
+             data.dailyLimit <= 1000 &&
+             data.usedToday is int &&
+             data.usedToday >= 0 &&
+             data.usedToday <= 100000 &&
+             data.lastUsageAt is timestamp &&
+             isValidIsoDateOnly(data.lastUsageDate) &&
+             data.subscriptionExpiresAt is timestamp &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function matchesInviteOnCreate(data, emailLower) {
+      let invite = get(/databases/$(database)/documents/invites/$(emailLower)).data;
+      return data.planCode == invite.planCode &&
+             data.dailyLimit == expectedDailyLimit(invite.planCode) &&
+             data.role == expectedRoleForPlan(invite.planCode) &&
+             (
+               ('subscriptionExpiresAt' in invite && invite.subscriptionExpiresAt is timestamp)
+                 ? data.subscriptionExpiresAt <= invite.subscriptionExpiresAt + duration.value(1, 'd')
+                 : (
+                     ('days' in invite && invite.days is int)
+                       ? data.subscriptionExpiresAt <= request.time + duration.value(invite.days + 1, 'd')
+                       : data.subscriptionExpiresAt <= request.time + duration.value(3650, 'd')
+                   )
+             );
+    }
+
+    function isValidSelfUserCreate(uid) {
+      let data = request.resource.data;
+      let emailValid = 'email' in request.auth.token &&
+                       request.auth.token.email is string &&
+                       data.email == authEmailLower();
+      let hasVerifiedInvite = isEmailVerified() &&
+                              exists(/databases/$(database)/documents/invites/$(authEmailLower()));
+      return isOwner(uid) &&
+             emailValid &&
+             data.usedToday == 0 &&
+             data.lastUsageAt == request.time &&
+             data.createdAt == request.time &&
+             data.updatedAt == request.time &&
+             (
+               (
+                 isSuperAdmin() &&
+                 data.role == 'admin' &&
+                 data.planCode == 'admin' &&
+                 data.dailyLimit == 0
+               ) ||
+               (
+                 !isSuperAdmin() &&
+                 hasVerifiedInvite &&
+                 matchesInviteOnCreate(data, authEmailLower())
+               ) ||
+               (
+                 !isSuperAdmin() &&
+                 !hasVerifiedInvite &&
+                 data.role == 'user' &&
+                 data.planCode == 'standard' &&
+                 data.dailyLimit == 1 &&
+                 data.subscriptionExpiresAt <= request.time + duration.value(366, 'd')
+               )
+             );
+    }
+
+    function isValidProfileSyncUpdate() {
+      let next = request.resource.data;
+      let prev = resource.data;
+      return next.usedToday == prev.usedToday &&
+             next.lastUsageAt == prev.lastUsageAt &&
+             next.lastUsageDate == prev.lastUsageDate &&
+             next.updatedAt == request.time &&
+             next.diff(prev).affectedKeys().hasOnly(['name', 'picture', 'authProvider', 'updatedAt']);
+    }
+
+    function isValidQuotaConsumptionUpdate() {
+      let next = request.resource.data;
+      let prev = resource.data;
+      let notExpired = prev.dailyLimit == 0 || prev.subscriptionExpiresAt > request.time;
+      let sameDay = isSameUtcDay(prev.lastUsageAt, request.time);
+      let validSameDayIncrement = sameDay &&
+                                  next.usedToday == prev.usedToday + 1 &&
+                                  (prev.dailyLimit == 0 || next.usedToday <= prev.dailyLimit);
+      let validNewDayReset = !sameDay &&
+                             request.time > prev.lastUsageAt &&
+                             next.usedToday == 1 &&
+                             (prev.dailyLimit == 0 || 1 <= prev.dailyLimit);
+      return next.updatedAt == request.time &&
+             next.lastUsageAt == request.time &&
+             notExpired &&
+             (validSameDayIncrement || validNewDayReset);
+    }
+
+    function isValidOwnerUserUpdate(uid) {
+      let immutableFields = [
+        'uid', 'email', 'role', 'planCode', 'planName',
+        'dailyLimit', 'subscriptionExpiresAt', 'createdAt'
+      ];
+      let ownerEditableFields = [
+        'name', 'picture', 'authProvider', 'usedToday',
+        'lastUsageAt', 'lastUsageDate', 'updatedAt'
+      ];
+      return isOwner(uid) &&
+             areImmutableFieldsUnchanged(immutableFields) &&
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(ownerEditableFields) &&
+             (isValidProfileSyncUpdate() || isValidQuotaConsumptionUpdate());
+    }
+
+    function isValidInvite(data, inviteEmail) {
+      let allowedFields = [
+        'email', 'planCode', 'planName', 'role', 'dailyLimit',
+        'days', 'subscriptionExpiresAt', 'createdBy', 'createdAt', 'updatedAt'
+      ];
+      return isValidEmail(inviteEmail) &&
+             inviteEmail == inviteEmail.lower() &&
+             hasOnlyAllowedFields(data, allowedFields) &&
+             hasRequiredFields(data, ['planCode']) &&
+             isValidPlanCode(data.planCode) &&
+             (!('email' in data) || (isValidEmail(data.email) && data.email == inviteEmail)) &&
+             (!('planName' in data) || (data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 64)) &&
+             (!('role' in data) || (data.role is string && data.role == expectedRoleForPlan(data.planCode))) &&
+             (!('dailyLimit' in data) || (data.dailyLimit is int && data.dailyLimit == expectedDailyLimit(data.planCode))) &&
+             (!('days' in data) || (data.days is int && data.days >= 1 && data.days <= 3650)) &&
+             (!('subscriptionExpiresAt' in data) || data.subscriptionExpiresAt is timestamp) &&
+             (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128)) &&
+             (!('createdAt' in data) || data.createdAt is timestamp) &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidParamsMap(p) {
+      return p is map &&
+             p.keys().hasOnly(['v137IdariCeza', 'fGrubuDay9Kat', 'kabahatlerM32Ceza']) &&
+             (!('v137IdariCeza' in p) || (p.v137IdariCeza is number && p.v137IdariCeza >= 0 && p.v137IdariCeza <= 10000000)) &&
+             (!('fGrubuDay9Kat' in p) || (p.fGrubuDay9Kat is number && p.fGrubuDay9Kat >= 0 && p.fGrubuDay9Kat <= 10000000)) &&
+             (!('kabahatlerM32Ceza' in p) || (p.kabahatlerM32Ceza is number && p.kabahatlerM32Ceza >= 0 && p.kabahatlerM32Ceza <= 10000000));
+    }
+
+    function isValidManualSettingsMap(m) {
+      return m is map &&
+             m.keys().hasOnly(['oneTime', 'longStay', 'firstMonth', 'monthStep', 'dayStart', 'dayStep', 'currency']) &&
+             (!('oneTime' in m) || (m.oneTime is number && m.oneTime >= 0 && m.oneTime <= 36500)) &&
+             (!('longStay' in m) || (m.longStay is number && m.longStay >= 0 && m.longStay <= 36500)) &&
+             (!('firstMonth' in m) || (m.firstMonth is number && m.firstMonth >= 0 && m.firstMonth <= 1000000)) &&
+             (!('monthStep' in m) || (m.monthStep is number && m.monthStep >= 0 && m.monthStep <= 1000000)) &&
+             (!('dayStart' in m) || (m.dayStart is number && m.dayStart >= 0 && m.dayStart <= 1000000)) &&
+             (!('dayStep' in m) || (m.dayStep is number && m.dayStep >= 0 && m.dayStep <= 1000000)) &&
+             (!('currency' in m) || (m.currency is string && m.currency.size() >= 1 && m.currency.size() <= 10));
+    }
+
+    function isValidAuthorityMap(m) {
+      return m is map &&
+             m.keys().hasOnly(['borderGate', 'valilik', 'buro', 'officerTitle', 'legalNoticeText', 'legalAppealText']) &&
+             (!('borderGate' in m) || (m.borderGate is string && m.borderGate.size() <= 200)) &&
+             (!('valilik' in m) || (m.valilik is string && m.valilik.size() <= 200)) &&
+             (!('buro' in m) || (m.buro is string && m.buro.size() <= 200)) &&
+             (!('officerTitle' in m) || (m.officerTitle is string && m.officerTitle.size() <= 200)) &&
+             (!('legalNoticeText' in m) || (m.legalNoticeText is string && m.legalNoticeText.size() <= 4000)) &&
+             (!('legalAppealText' in m) || (m.legalAppealText is string && m.legalAppealText.size() <= 4000));
+    }
+
+    function isValidSettings(data, docId) {
+      let allowedFields = [
+        'version', 'generatedAt', 'params', 'exchange',
+        'defterPrice', 'visaFee', 'tgvh', 'uvr', 'auh', 'tkod',
+        'embeddedCountries', 'countries', 'manualSettings',
+        'authoritySettings', 'authority', 'updatedAt', 'updatedBy'
+      ];
+      return docId is string &&
+             docId.size() >= 1 &&
+             docId.size() <= 64 &&
+             hasOnlyAllowedFields(data, allowedFields) &&
+             (!('version' in data) || (data.version is int && data.version >= 1 && data.version <= 100000)) &&
+             (!('generatedAt' in data) || data.generatedAt == null || (data.generatedAt is string && data.generatedAt.size() <= 64) || data.generatedAt is timestamp) &&
+             (!('params' in data) || isValidParamsMap(data.params)) &&
+             (!('exchange' in data) || (data.exchange is map && data.exchange.size() <= 50)) &&
+             (!('defterPrice' in data) || (data.defterPrice is number && data.defterPrice >= 0 && data.defterPrice <= 1000000)) &&
+             (!('visaFee' in data) || (data.visaFee is number && data.visaFee >= 0 && data.visaFee <= 1000000)) &&
+             (!('tgvh' in data) || (data.tgvh is list && data.tgvh.size() <= 100)) &&
+             (!('uvr' in data) || (data.uvr is list && data.uvr.size() <= 5000)) &&
+             (!('auh' in data) || (data.auh is list && data.auh.size() <= 500)) &&
+             (!('tkod' in data) || (data.tkod is list && data.tkod.size() <= 500)) &&
+             (!('embeddedCountries' in data) || (data.embeddedCountries is list && data.embeddedCountries.size() <= 500)) &&
+             (!('countries' in data) || (data.countries is list && data.countries.size() <= 500)) &&
+             (!('manualSettings' in data) || isValidManualSettingsMap(data.manualSettings)) &&
+             (!('authoritySettings' in data) || isValidAuthorityMap(data.authoritySettings)) &&
+             (!('authority' in data) || isValidAuthorityMap(data.authority)) &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+             (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 254));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profiles, subscriptions, and daily quota counters (contains PII: email, name)
+    match /users/{uid} {
+      allow read: if isVerifiedAdmin() || isOwner(uid);
+
+      allow create: if isValidUser(request.resource.data, uid) &&
+                       (isVerifiedAdmin() || isValidSelfUserCreate(uid));
+
+      allow update: if isValidUser(request.resource.data, uid) &&
+                       (
+                         (isVerifiedAdmin() && areImmutableFieldsUnchanged(['uid', 'createdAt'])) ||
+                         isValidOwnerUserUpdate(uid)
+                       );
+
+      allow delete: if isVerifiedAdmin();
+    }
+
+    // Pre-assigned plan invitations keyed by lowercased email
+    match /invites/{email} {
+      allow read: if isVerifiedAdmin() ||
+                     (isEmailVerified() && authEmailLower() == email);
+
+      allow create: if isVerifiedAdmin() &&
+                       isValidInvite(request.resource.data, email);
+
+      allow update: if isVerifiedAdmin() &&
+                       isValidInvite(request.resource.data, email);
+
+      allow delete: if isVerifiedAdmin();
+    }
+
+    // Application tariff & authority configuration; 'public' is readable on startup
+    match /settings/{docId} {
+      allow read: if docId == 'public' || isVerifiedAdmin();
+
+      allow create: if isVerifiedAdmin() &&
+                       isValidSettings(request.resource.data, docId);
+
+      allow update: if isVerifiedAdmin() &&
+                       isValidSettings(request.resource.data, docId);
+
+      allow delete: if isVerifiedAdmin();
+    }
+
+    // Default deny all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

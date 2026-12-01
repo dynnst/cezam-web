@@ -655,3 +655,12 @@ body {
   background: var(--primary-soft);
   color: var(--primary-dark);
 }
+
+@keyframes spinAnim {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spinAnim 1s linear infinite;
+}

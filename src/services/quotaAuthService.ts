@@ -307,7 +307,7 @@ export function adminUpsertAndAssignPlan(
 
   const createdUser: LocalUserRecord = {
     email: cleanEmail,
-    authProvider: cleanPwd ? 'password' : 'activation',
+    authProvider: 'password',
     password: cleanPwd,
     role: resolvedPlan === 'admin' ? 'admin' : 'user',
     planCode: def.code,
@@ -411,7 +411,7 @@ export function redeemActivationCode(
       email,
       name: existing?.name,
       picture: existing?.picture,
-      authProvider: existing?.authProvider ?? 'activation',
+      authProvider: existing?.authProvider ?? 'password',
       password: existing?.password ?? '',
       role: planCode === 'admin' ? 'admin' : 'user',
       planCode: def.code,

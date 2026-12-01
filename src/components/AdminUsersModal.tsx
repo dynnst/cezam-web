@@ -1,56 +1,84 @@
-import React, { useState } from 'react';
-import { Copy, KeyRound, Users, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { RefreshCw, Save, Trash2, Users, X } from 'lucide-react';
 import { type SupportedLang, tr } from '../i18n/translations';
 import {
-  adminUpsertAndAssignPlan,
-  generateActivationCode,
-  listUsersForAdmin,
-} from '../services/quotaAuthService';
-import type { LocalUserRecord, PlanCode } from '../types/cezam';
+  adminAssignPlanInFirestore,
+  adminDeleteInviteInFirestore,
+  subscribeAdminDirectory,
+} from '../services/firebaseAuthService';
+import type { InviteRecord, LocalUserRecord, PlanCode } from '../types/cezam';
 
 interface AdminUsersModalProps {
   lang: SupportedLang;
   onClose: () => void;
   onNotify: (msg: string) => void;
-  onRefreshCurrentUser: () => void;
 }
 
 export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
   lang,
   onClose,
   onNotify,
-  onRefreshCurrentUser,
 }) => {
-  const [users, setUsers] = useState<LocalUserRecord[]>(() => listUsersForAdmin());
+  const [users, setUsers] = useState<LocalUserRecord[]>([]);
+  const [invites, setInvites] = useState<InviteRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [selectedUid, setSelectedUid] = useState<string | undefined>(undefined);
   const [planCode, setPlanCode] = useState<PlanCode>('standard');
   const [days, setDays] = useState('30');
-  const [generatedToken, setGeneratedToken] = useState('');
 
-  const handleAssign = (e: React.FormEvent) => {
+  useEffect(() => {
+    const unsub = subscribeAdminDirectory(
+      (nextUsers) => {
+        setUsers(nextUsers);
+        setLoading(false);
+      },
+      (nextInvites) => {
+        setInvites(nextInvites);
+      },
+      (err) => {
+        onNotify(`Kullanıcı listesi yüklenemedi: ${err}`);
+        setLoading(false);
+      }
+    );
+    return () => unsub();
+  }, [onNotify]);
+
+  const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault();
-    const validDays = Number.parseInt(days, 10) || 30;
-    const res = adminUpsertAndAssignPlan(email, planCode, validDays, password);
-    if (!res.ok) {
-      onNotify(res.error);
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      onNotify('Kullanıcı Gmail adresi giriniz.');
       return;
     }
 
-    const token = generateActivationCode(res.user.email, res.user.planCode, validDays);
-    setGeneratedToken(token);
-    setUsers(listUsersForAdmin());
-    onRefreshCurrentUser();
-    onNotify(`${res.user.email} için paket güncellendi: ${res.user.planName}`);
+    const matchedUser =
+      selectedUid
+        ? users.find((u) => u.uid === selectedUid)
+        : users.find((u) => u.email.toLowerCase() === cleanEmail);
+
+    setSaving(true);
+    try {
+      const validDays = Number.parseInt(days, 10) || 30;
+      await adminAssignPlanInFirestore(cleanEmail, planCode, validDays, matchedUser?.uid);
+      onNotify(`${cleanEmail} için paket veritabanında güncellendi!`);
+      setSelectedUid(undefined);
+      setEmail('');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Paket atanamadı.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleCopyToken = async () => {
-    if (!generatedToken) return;
+  const handleDeleteInvite = async (inviteEmail: string) => {
     try {
-      await navigator.clipboard.writeText(generatedToken);
-      onNotify('Aktivasyon kodu panoya kopyalandı.');
-    } catch {
-      onNotify('Kodu manuel kopyalayabilirsiniz.');
+      await adminDeleteInviteInFirestore(inviteEmail);
+      onNotify(`Ön tanımlı davet silindi: ${inviteEmail}`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Silinemedi.');
     }
   };
 
@@ -60,7 +88,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
         <div className="modal-head">
           <h3>
             <Users size={18} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            {tr(lang, 'user_management')}
+            {tr(lang, 'user_management')} (Canlı Veritabanı)
           </h3>
           <button type="button" className="icon-btn" onClick={onClose}>
             <X size={16} />
@@ -69,25 +97,17 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
 
         <div className="modal-body">
           <form onSubmit={handleAssign} className="form-grid" style={{ marginBottom: 18 }}>
-            <div className="field">
-              <label>Kullanıcı E-postası (Gmail)</label>
+            <div className="field full">
+              <label>Kullanıcı Gmail Adresi (Kayıtlı veya Ön Tanım)</label>
               <input
                 type="email"
                 className="input"
                 placeholder="kullanici@gmail.com"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="field">
-              <label>Şifre (opsiyonel, en az 6 karakter)</label>
-              <input
-                type="text"
-                className="input"
-                placeholder="Boş bırakılırsa Gmail / Kod ile girer"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setSelectedUid(undefined);
+                }}
               />
             </div>
 
@@ -110,6 +130,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
               <input
                 type="number"
                 min={1}
+                max={3650}
                 className="input"
                 value={days}
                 onChange={(e) => setDays(e.target.value)}
@@ -117,63 +138,102 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
             </div>
 
             <div className="field full">
-              <button type="submit" className="btn btn-primary">
-                <KeyRound size={16} />
-                Kullanıcıyı Tanımla / Paketi Güncelle ve Aktivasyon Kodu Üret
+              <button type="submit" disabled={saving} className="btn btn-primary">
+                <Save size={16} />
+                {saving ? 'Kaydediliyor...' : 'Kullanıcı Paketini ve Kotasını Kaydet (Tüm Cihazlara Uygulanır)'}
               </button>
             </div>
           </form>
 
-          {generatedToken && (
-            <div className="card" style={{ background: '#f8fafc', padding: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: 13 }}>Kullanıcıya İletilecek Aktivasyon Kodu:</strong>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ padding: '4px 10px', fontSize: 12 }}
-                  onClick={handleCopyToken}
-                >
-                  <Copy size={13} /> Kopyala
-                </button>
-              </div>
-              <div className="token-box">{generatedToken}</div>
-              <div style={{ fontSize: 11.5, color: '#5a697d', marginTop: 6 }}>
-                Farklı bir bilgisayardan veya telefondan giren kullanıcı bu kodu Hesap → Aktivasyon Kodu alanına yapıştırdığında paketi anında aktif olur.
-              </div>
-            </div>
-          )}
+          <h4 style={{ margin: '12px 0 8px', fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+            Kayıtlı Kullanıcılar ({users.length})
+            {loading && <RefreshCw size={13} className="spin" />}
+          </h4>
 
-          <h4 style={{ margin: '14px 0 8px', fontSize: 13.5 }}>Bu Cihazda Kayıtlı Kullanıcılar ({users.length})</h4>
-          <div style={{ border: '1px solid #dce4f0', borderRadius: 10, overflow: 'hidden' }}>
-            {users.map((u) => (
-              <div
-                key={u.email}
-                onClick={() => {
-                  setEmail(u.email);
-                  setPlanCode(u.planCode);
-                }}
-                style={{
-                  padding: '10px 12px',
-                  borderBottom: '1px solid #eef2f6',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  cursor: 'pointer',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 13.5 }}>{u.email}</div>
-                  <div style={{ fontSize: 12, color: '#5a697d' }}>
-                    {u.role} • {u.planName} • Bitiş: {u.subscriptionExpiresAtIso.slice(0, 10)}
+          <div style={{ border: '1px solid #dce4f0', borderRadius: 10, overflow: 'hidden', marginBottom: 16 }}>
+            {users.length === 0 ? (
+              <div style={{ padding: 14, fontSize: 13, color: '#5a697d', textAlign: 'center' }}>
+                {loading ? 'Yükleniyor...' : 'Henüz giriş yapmış kullanıcı yok.'}
+              </div>
+            ) : (
+              users.map((u) => (
+                <div
+                  key={u.uid || u.email}
+                  onClick={() => {
+                    setEmail(u.email);
+                    setSelectedUid(u.uid);
+                    setPlanCode(u.planCode);
+                  }}
+                  style={{
+                    padding: '10px 12px',
+                    borderBottom: '1px solid #eef2f6',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    background: selectedUid === u.uid ? '#f0f7ff' : '#fff',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    {u.picture && (
+                      <img
+                        src={u.picture}
+                        alt={u.email}
+                        style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid #dce4f0' }}
+                      />
+                    )}
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>
+                        {u.name ? `${u.name} (${u.email})` : u.email}
+                      </div>
+                      <div style={{ fontSize: 12, color: '#5a697d' }}>
+                        {u.role} • {u.planName} • Bitiş: {u.subscriptionExpiresAtIso.slice(0, 10)}
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700 }}>
+                    {u.dailyLimit === 0 ? 'Sınırsız' : `${u.usedToday}/${u.dailyLimit} bugün`}
                   </div>
                 </div>
-                <div style={{ fontSize: 12.5, fontWeight: 700 }}>
-                  {u.dailyLimit === 0 ? 'Sınırsız' : `${u.usedToday}/${u.dailyLimit} bugün`}
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
+
+          {invites.length > 0 && (
+            <>
+              <h4 style={{ margin: '12px 0 8px', fontSize: 13.5 }}>
+                Ön Tanımlı Paket Atamaları ({invites.length})
+              </h4>
+              <div style={{ border: '1px solid #dce4f0', borderRadius: 10, overflow: 'hidden' }}>
+                {invites.map((inv) => (
+                  <div
+                    key={inv.email}
+                    style={{
+                      padding: '8px 12px',
+                      borderBottom: '1px solid #eef2f6',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: 13,
+                    }}
+                  >
+                    <div>
+                      <strong>{inv.email}</strong> — {inv.planName} ({inv.days} gün)
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-danger-outline"
+                      style={{ padding: '4px 8px' }}
+                      onClick={() => handleDeleteInvite(inv.email)}
+                      title="Daveti Kaldır"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="modal-foot">

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Download, RotateCcw, Save, Settings, Upload, X } from 'lucide-react';
-import { getGoogleClientId, saveGoogleClientIdOverride } from '../config/authConfig';
 import { asDouble, asInt, parseCezamData } from '../engine/penaltyCalculator';
 import { type SupportedLang, tr } from '../i18n/translations';
 import { resetToBundledCezamData } from '../services/dataService';
@@ -32,8 +31,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   onClose,
   onNotify,
 }) => {
-  const [tab, setTab] = useState<'rates' | 'manual' | 'authority' | 'google' | 'data'>('rates');
-  const [googleClientId, setGoogleClientId] = useState(() => getGoogleClientId());
+  const [tab, setTab] = useState<'rates' | 'manual' | 'authority' | 'data'>('rates');
   const [usd, setUsd] = useState(String(data.exchange.USD ?? 1));
   const [eur, setEur] = useState(String(data.exchange.EUR ?? 1));
   const [gbp, setGbp] = useState(String(data.exchange.GBP ?? 1));
@@ -63,7 +61,6 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
       },
       defterPrice: asDouble(defterPrice),
     };
-    saveGoogleClientIdOverride(googleClientId);
     onSave({
       data: nextData,
       visaFee: asDouble(visaFee),
@@ -161,9 +158,6 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
             </button>
             <button type="button" className={`tab-btn ${tab === 'authority' ? 'active' : ''}`} onClick={() => setTab('authority')}>
               Kapı & Tutanak Ayarları
-            </button>
-            <button type="button" className={`tab-btn ${tab === 'google' ? 'active' : ''}`} onClick={() => setTab('google')}>
-              Gmail (Google) Giriş
             </button>
             <button type="button" className={`tab-btn ${tab === 'data' ? 'active' : ''}`} onClick={() => setTab('data')}>
               JSON Veri Yönetimi
@@ -341,33 +335,6 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                   value={auth.legalAppealText}
                   onChange={(e) => setAuth({ ...auth, legalAppealText: e.target.value })}
                 />
-              </div>
-            </div>
-          )}
-
-          {tab === 'google' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="field">
-                <label>Google OAuth 2.0 Web Client ID</label>
-                <input
-                  type="text"
-                  className="input"
-                  placeholder="1234567890-xxxxx.apps.googleusercontent.com"
-                  value={googleClientId}
-                  onChange={(e) => setGoogleClientId(e.target.value)}
-                />
-              </div>
-              <div style={{ fontSize: 12.5, color: '#475569', background: '#f8fafc', padding: 12, borderRadius: 10, border: '1px solid #dce4f0', lineHeight: 1.55 }}>
-                <strong>Tüm ziyaretçiler için kalıcı aktif etmek isterseniz:</strong>
-                <div>
-                  1. Google Cloud Console → <em>APIs &amp; Services → Credentials → OAuth client ID (Web application)</em> oluşturun.
-                </div>
-                <div>
-                  2. <strong>Authorized JavaScript origins</strong> alanına <code>https://dynnst.github.io</code> (ve yerel test için <code>http://localhost:5173</code>) ekleyin.
-                </div>
-                <div>
-                  3. GitHub repo → <em>Settings → Secrets and variables → Actions → Variables</em> altında <code>VITE_GOOGLE_CLIENT_ID</code> değişkeni olarak kaydedin.
-                </div>
               </div>
             </div>
           )}

@@ -605,7 +605,7 @@ export function App() {
         />
       )}
 
-      {showPrint && result && (
+      {showPrint && result && isAdmin && (
         <PrintDialogModal
           result={result}
           country={country}

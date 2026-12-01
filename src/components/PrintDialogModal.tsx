@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Printer, X } from 'lucide-react';
 import { openPrintWindow } from '../services/printService';
 import type { PenaltyResult, PrintAuthoritySettings } from '../types/cezam';
+import { DateInput } from './DateInput';
 
 interface PrintDialogModalProps {
   result: PenaltyResult;
@@ -99,16 +100,11 @@ export const PrintDialogModal: React.FC<PrintDialogModalProps> = ({
                 <input type="text" className="input" value={mother} onChange={(e) => setMother(e.target.value)} />
               </div>
             </div>
-            <div className="field">
-              <label>Doğum Tarihi / Date of Birth</label>
-              <input
-                type="text"
-                className="input"
-                placeholder="GG.AA.YYYY"
-                value={birthDate}
-                onChange={(e) => onBirthDateChange(e.target.value)}
-              />
-            </div>
+            <DateInput
+              label="Doğum Tarihi / Date of Birth"
+              value={birthDate}
+              onChange={onBirthDateChange}
+            />
           </div>
 
           <div className="modal-foot">

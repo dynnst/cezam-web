@@ -205,6 +205,10 @@ export function buildViolationPrintHtml(
       <tr><th>Tahdit Kodu (Ban Code)</th><td colspan="3"><strong>${escapeHtml(result.tahditCode)}</strong></td></tr>
     </table>`;
 
+  const valilikText = authority.valilik.trim() || '................';
+  const gateMetaParts = [authority.valilik.trim(), authority.borderGate.trim(), authority.buro.trim()].filter(Boolean);
+  const gateMetaText = gateMetaParts.join(' — ');
+
   const page2Html = !paid
     ? `
   <section class="print-page page-break">
@@ -213,7 +217,7 @@ export function buildViolationPrintHtml(
     ${foreignerTableHtml}
     <div class="legal-box">
       <div class="box-title">Ön İzin Kararı - Preliminary Permission Decision</div>
-      <p>6458 sayılı Yabancılar ve Uluslararası Koruma Kanunun 9 uncu maddesi uyarınca gerçekleştirilen değerlendirme neticesinde, ${escapeHtml(authority.valilik)} (İl Göç İdaresi Müdürlüğü) tarafından hakkınızda ön izin kararı alınmıştır. İdari para cezanızı ödememeniz nedeni ile hakkınızda alınan ön izin kararı, idari para cezasının ödendiğine ilişkin makbuzun idareye tebliğ edilmesi halinde kaldırılır.</p>
+      <p>6458 sayılı Yabancılar ve Uluslararası Koruma Kanunun 9 uncu maddesi uyarınca gerçekleştirilen değerlendirme neticesinde, ${escapeHtml(valilikText)} (İl Göç İdaresi Müdürlüğü) tarafından hakkınızda ön izin kararı alınmıştır. İdari para cezanızı ödememeniz nedeni ile hakkınızda alınan ön izin kararı, idari para cezasının ödendiğine ilişkin makbuzun idareye tebliğ edilmesi halinde kaldırılır.</p>
       <p>Ön izin kararına karşı tebliğ tarihinden itibaren 60 (altmış) gün içinde idare mahkemesine başvurulabilir. Mahkemeye yapılan başvurular ön izin kararını durdurmaz.</p>
     </div>
     <div class="legal-box">
@@ -231,7 +235,7 @@ export function buildViolationPrintHtml(
   <section class="print-page page-break">
     <img src="${logoSrc}" alt="Göç İdaresi" class="goc-logo" />
     <h3 class="doc-subtitle">Ç Kodlu Giriş Yasağı Kararı Tebliğ Formu / Code Ç - Entry Ban Notification Form</h3>
-    <div class="gate-meta">${escapeHtml(authority.valilik)} — ${escapeHtml(authority.borderGate)} (${escapeHtml(authority.buro)})</div>
+    ${gateMetaText ? `<div class="gate-meta">${escapeHtml(gateMetaText)}</div>` : ''}
     ${foreignerTableHtml}
     <div class="legal-box">
       <div class="box-title">1. Giriş Yasağı Kararı - Entry Ban Decision</div>

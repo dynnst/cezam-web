@@ -280,19 +280,21 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           {tab === 'authority' && (
             <div className="form-grid">
               <div className="field full">
-                <label>Hudut Kapısı / Şube Adı</label>
+                <label>Kurum / Birim Adı (Opsiyonel)</label>
                 <input
                   type="text"
                   className="input"
+                  placeholder="Örn: Birim veya Şube Adı"
                   value={auth.borderGate}
                   onChange={(e) => setAuth({ ...auth, borderGate: e.target.value })}
                 />
               </div>
               <div className="field">
-                <label>Valilik</label>
+                <label>Valilik / İl</label>
                 <input
                   type="text"
                   className="input"
+                  placeholder="Örn: İl Valiliği"
                   value={auth.valilik}
                   onChange={(e) => setAuth({ ...auth, valilik: e.target.value })}
                 />
@@ -302,6 +304,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                 <input
                   type="text"
                   className="input"
+                  placeholder="Örn: İlgili Büro"
                   value={auth.buro}
                   onChange={(e) => setAuth({ ...auth, buro: e.target.value })}
                 />

@@ -4,7 +4,7 @@ import type { CezamData, ManualCalculationSettings, PrintAuthoritySettings } fro
 const STORAGE_KEYS = {
   cezamData: 'cezam_web_data_v2',
   manualSettings: 'cezam_web_manual_settings_v1',
-  printAuthority: 'cezam_web_print_authority_v1',
+  printAuthority: 'cezam_web_print_authority_v2',
   exchangeOverrides: 'cezam_web_exchange_v1',
   defterOverride: 'cezam_web_defter_v1',
   visaFeeOverride: 'cezam_web_visafee_v1',
@@ -22,10 +22,10 @@ export const DEFAULT_MANUAL_SETTINGS: ManualCalculationSettings = {
 };
 
 export const DEFAULT_PRINT_AUTHORITY: PrintAuthoritySettings = {
-  borderGate: 'SABİHA GÖKÇEN HAVALİMANI ŞUBE MÜDÜRLÜĞÜ',
-  valilik: 'İSTANBUL VALİLİĞİ',
-  buro: 'Pasaport Kontrol Büro Amirliği',
-  officerTitle: 'Polis Memuru',
+  borderGate: '',
+  valilik: '',
+  buro: '',
+  officerTitle: 'Pasaport Kontrol Polisi',
   legalNoticeText:
     '6458 sayılı Yabancılar ve Uluslararası Koruma Kanunun 9 uncu ve 54 üncü maddeleri uyarınca gerçekleştirilen değerlendirme neticesinde giriş yasağı ve idari para cezası kararı tebliğ edilmiştir.',
   legalAppealText:

@@ -55,9 +55,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           />
           <div className="brand-titles">
             <h1 className="brand-title">{tr(lang, 'app_title')}</h1>
-            <div className="brand-sub" title={borderGate}>
+            <div className="brand-sub" title={borderGate || tr(lang, 'app_title')}>
               <Shield size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              {borderGate || 'Hudut Kapıları'}
+              {borderGate ? borderGate : 'Vize İhlal Hesaplayıcı'}
             </div>
           </div>
         </div>

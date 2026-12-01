@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { isAdminEmail } from '../../config/authConfig';
+import { isAdminEmail, sha256Hex } from '../../config/authConfig';
 import { dailyLimitForPlan, planNameForCode } from '../firebaseAuthService';
 
 describe('firebaseAuthService helpers', () => {
-  it('recognizes dynnst@gmail.com case-insensitively as admin', () => {
-    expect(isAdminEmail('dynnst@gmail.com')).toBe(true);
-    expect(isAdminEmail('  DYNNST@GMAIL.COM  ')).toBe(true);
+  it('computes standard SHA-256 digests and rejects non-admin emails', () => {
+    expect(sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+    );
+    expect(isAdminEmail('')).toBe(false);
     expect(isAdminEmail('other@gmail.com')).toBe(false);
+    expect(isAdminEmail('kullanici@example.com')).toBe(false);
   });
 
   it('maps plan codes to Turkish plan names and daily limits', () => {

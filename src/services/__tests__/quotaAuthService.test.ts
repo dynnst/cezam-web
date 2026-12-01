@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  ADMIN_EMAIL,
   adminUpsertAndAssignPlan,
   consumeCalculationQuota,
   generateActivationCode,
@@ -52,10 +51,12 @@ describe('quotaAuthService with real accounts and Gmail login', () => {
     expect(badLogin.ok).toBe(false);
   });
 
-  it('grants Admin role and unlimited quota when dynnst@gmail.com signs in via Google', () => {
+  it('grants Admin role and unlimited quota when assigned admin plan', () => {
+    const assigned = adminUpsertAndAssignPlan('yetkili.test@gmail.com', 'admin', 30);
+    expect(assigned.ok).toBe(true);
     const adminUser = loginWithGoogleProfile({
-      email: ADMIN_EMAIL,
-      name: 'Dynnst Admin',
+      email: 'yetkili.test@gmail.com',
+      name: 'Yetkili Kullanici',
     });
     expect(adminUser.role).toBe('admin');
     expect(adminUser.planCode).toBe('admin');
@@ -107,11 +108,5 @@ describe('quotaAuthService with real accounts and Gmail login', () => {
 
     const bad = redeemActivationCode(token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A'));
     expect(bad.ok).toBe(false);
-  });
-
-  it('blocks public password registration for ADMIN_EMAIL once Google Client ID is configured', () => {
-    localStorage.setItem('cezam_web_google_client_id_v1', '12345.apps.googleusercontent.com');
-    const blocked = registerUser(ADMIN_EMAIL, 'StrongPass123');
-    expect(blocked.ok).toBe(false);
   });
 });

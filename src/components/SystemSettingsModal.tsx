@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Download, RotateCcw, Save, Settings, Upload, X } from 'lucide-react';
+import { Download, RefreshCw, RotateCcw, Save, Settings, Upload, X } from 'lucide-react';
 import { asDouble, asInt, parseCezamData } from '../engine/penaltyCalculator';
 import { type SupportedLang, tr } from '../i18n/translations';
 import { resetToBundledCezamData } from '../services/dataService';
+import { fetchTcmbBanknoteSelling, type TcmbRatesResult } from '../services/tcmbService';
 import type { CezamData, ManualCalculationSettings, PrintAuthoritySettings } from '../types/cezam';
 
 interface SystemSettingsModalProps {
@@ -11,6 +12,8 @@ interface SystemSettingsModalProps {
   visaFee: number;
   manualSettings: ManualCalculationSettings;
   authoritySettings: PrintAuthoritySettings;
+  tcmbRates: TcmbRatesResult | null;
+  onTcmbUpdated: (next: TcmbRatesResult) => void;
   onSave: (next: {
     data: CezamData;
     visaFee: number;
@@ -27,11 +30,14 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
   visaFee: initialVisaFee,
   manualSettings: initialManual,
   authoritySettings: initialAuthority,
+  tcmbRates,
+  onTcmbUpdated,
   onSave,
   onClose,
   onNotify,
 }) => {
   const [tab, setTab] = useState<'rates' | 'manual' | 'authority' | 'data'>('rates');
+  const [tcmbLoading, setTcmbLoading] = useState(false);
   const [usd, setUsd] = useState(String(data.exchange.USD ?? 1));
   const [eur, setEur] = useState(String(data.exchange.EUR ?? 1));
   const [gbp, setGbp] = useState(String(data.exchange.GBP ?? 1));
@@ -135,6 +141,26 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
     onNotify('Varsayılan 2026 CEZAM verilerine sıfırlandı.');
   };
 
+  const handleFetchTcmb = async () => {
+    setTcmbLoading(true);
+    try {
+      const fresh = await fetchTcmbBanknoteSelling(true);
+      if (!fresh) {
+        onNotify('TCMB Efektif Satış verisi alınamadı.');
+        return;
+      }
+      setUsd(fresh.exchange.USD.toFixed(4));
+      setEur(fresh.exchange.EUR.toFixed(4));
+      setGbp(fresh.exchange.GBP.toFixed(4));
+      onTcmbUpdated(fresh);
+      onNotify(
+        `TCMB Efektif Satış (${fresh.date || 'güncel'}) çekildi: USD ${fresh.exchange.USD.toFixed(4)}, EUR ${fresh.exchange.EUR.toFixed(4)}, GBP ${fresh.exchange.GBP.toFixed(4)}. Kaydet'e basın.`
+      );
+    } finally {
+      setTcmbLoading(false);
+    }
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-box wide" onClick={(e) => e.stopPropagation()}>
@@ -165,7 +191,25 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
           </div>
 
           {tab === 'rates' && (
-            <div className="form-grid">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="info-banner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div>
+                  <strong>TCMB Efektif Satış (Banknote Selling):</strong>{' '}
+                  {tcmbRates
+                    ? `${tcmbRates.date || 'Güncel'}${tcmbRates.bulletinNo ? ` • Bülten ${tcmbRates.bulletinNo}` : ''}`
+                    : 'Canlı veri bekleniyor'}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={tcmbLoading}
+                  onClick={handleFetchTcmb}
+                >
+                  <RefreshCw size={14} className={tcmbLoading ? 'spin' : ''} />
+                  {tcmbLoading ? 'Çekiliyor...' : "TCMB'den Şimdi Çek"}
+                </button>
+              </div>
+              <div className="form-grid">
               <div className="field">
                 <label>USD Kuru (TRY)</label>
                 <input type="text" className="input" value={usd} onChange={(e) => setUsd(e.target.value)} />
@@ -198,6 +242,7 @@ export const SystemSettingsModal: React.FC<SystemSettingsModalProps> = ({
                 <label>G Grubu Kabahatler m.32 Tabanı (TRY)</label>
                 <input type="text" className="input" value={gBase} onChange={(e) => setGBase(e.target.value)} />
               </div>
+            </div>
             </div>
           )}
 

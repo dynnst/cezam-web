@@ -44,6 +44,10 @@ import {
   consumeFirestoreQuota,
   subscribeFirebaseUser,
 } from './services/firebaseAuthService';
+import {
+  fetchTcmbBanknoteSelling,
+  type TcmbRatesResult,
+} from './services/tcmbService';
 import type {
   CezamData,
   DateRange,
@@ -101,6 +105,7 @@ export function App() {
   const [showAdminUsers, setShowAdminUsers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showPrint, setShowPrint] = useState(false);
+  const [tcmbRates, setTcmbRates] = useState<TcmbRatesResult | null>(null);
 
   const isAdmin = currentUser?.role === 'admin' || currentUser?.planCode === 'admin';
 
@@ -118,35 +123,48 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    Promise.all([loadInitialCezamData(), loadPublicSettingsFromFirestore()]).then(
-      ([loaded, remote]) => {
-        let merged = loaded;
-        if (remote) {
-          merged = {
-            ...loaded,
-            params: remote.params ?? loaded.params,
-            exchange: remote.exchange ?? loaded.exchange,
-            defterPrice:
-              typeof remote.defterPrice === 'number' ? remote.defterPrice : loaded.defterPrice,
-          };
-          if (typeof remote.visaFee === 'number') {
-            setVisaFee(remote.visaFee);
-          } else if (loaded.tgvh.length > 0) {
-            setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
-          }
-          if (remote.manualSettings) setManualSettings(remote.manualSettings);
-          if (remote.authoritySettings) setAuthoritySettings(remote.authoritySettings);
+    Promise.all([
+      loadInitialCezamData(),
+      loadPublicSettingsFromFirestore(),
+      fetchTcmbBanknoteSelling(),
+    ]).then(([loaded, remote, tcmb]) => {
+      let merged = loaded;
+      if (remote) {
+        merged = {
+          ...loaded,
+          params: remote.params ?? loaded.params,
+          exchange: remote.exchange ?? loaded.exchange,
+          defterPrice:
+            typeof remote.defterPrice === 'number' ? remote.defterPrice : loaded.defterPrice,
+        };
+        if (typeof remote.visaFee === 'number') {
+          setVisaFee(remote.visaFee);
         } else if (loaded.tgvh.length > 0) {
           setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
         }
-
-        setData(merged);
-        const list = countriesForSelection(getAllCountries(merged));
-        if (list.length > 0) {
-          setCountry((prev) => prev || list[0]);
-        }
+        if (remote.manualSettings) setManualSettings(remote.manualSettings);
+        if (remote.authoritySettings) setAuthoritySettings(remote.authoritySettings);
+      } else if (loaded.tgvh.length > 0) {
+        setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
       }
-    );
+
+      if (tcmb?.exchange) {
+        setTcmbRates(tcmb);
+        merged = {
+          ...merged,
+          exchange: {
+            ...merged.exchange,
+            ...tcmb.exchange,
+          },
+        };
+      }
+
+      setData(merged);
+      const list = countriesForSelection(getAllCountries(merged));
+      if (list.length > 0) {
+        setCountry((prev) => prev || list[0]);
+      }
+    });
   }, []);
 
   const showToast = (msgOrKey: string) => {
@@ -586,6 +604,10 @@ export function App() {
         )}
 
         <div className="data-footer">
+          {tcmbRates
+            ? `TCMB Efektif Satış${tcmbRates.date ? ` (${tcmbRates.date})` : ''}: USD ${tcmbRates.exchange.USD.toFixed(4)} • EUR ${tcmbRates.exchange.EUR.toFixed(4)} • GBP ${tcmbRates.exchange.GBP.toFixed(4)}`
+            : `USD ${Number(data.exchange.USD ?? 1).toFixed(4)} • EUR ${Number(data.exchange.EUR ?? 1).toFixed(4)} • GBP ${Number(data.exchange.GBP ?? 1).toFixed(4)}`}
+          {' • '}
           {data.generatedAt
             ? trValue(lang, 'data_date', data.generatedAt)
             : tr(lang, 'add_data_hint')}
@@ -631,6 +653,8 @@ export function App() {
           visaFee={visaFee}
           manualSettings={manualSettings}
           authoritySettings={authoritySettings}
+          tcmbRates={tcmbRates}
+          onTcmbUpdated={setTcmbRates}
           onClose={() => setShowSettings(false)}
           onNotify={showToast}
           onSave={async (next) => {

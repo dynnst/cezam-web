@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { LogIn, LogOut, ShieldCheck, UserPlus, X } from 'lucide-react';
-import { ADMIN_EMAIL } from '../config/authConfig';
 import { type SupportedLang, tr, trValue } from '../i18n/translations';
 import {
   loginFirebaseWithEmail,
@@ -269,7 +268,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               <div style={{ fontSize: 12, color: '#5a697d', display: 'flex', gap: 6, alignItems: 'center', marginTop: 10 }}>
                 <ShieldCheck size={14} style={{ color: '#0a7cff', flexShrink: 0 }} />
                 <span>
-                  Admin hesabı (<code>{ADMIN_EMAIL}</code>) Google ile Giriş yaptığında sınırsız yetkiyle açılır.
+                  Yetkili yönetici hesabı Google ile Giriş yaptığında sınırsız yetkiyle açılır.
                 </span>
               </div>
             </div>

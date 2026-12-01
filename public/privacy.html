@@ -32,34 +32,30 @@
     <div class="card">
       <h2>Türkçe</h2>
       <p>
-        <strong>CEZAM Web</strong>, vize ve ikamet ihlali hesaplama amacıyla çalışan, harici bir
-        sunucuya veya veritabanına veri göndermeyen tamamen tarayıcı tabanlı (istemci taraflı) bir
-        web uygulamasıdır.
+        <strong>CEZAM Web</strong>, vize ve ikamet ihlali hesaplama amacıyla çalışan, Firebase
+        Authentication ve Cloud Firestore altyapısını kullanan web uygulamasıdır.
       </p>
       <p>
-        Google (Gmail) ile Giriş kullanıldığında yalnızca kimlik doğrulama ve kota/yetki yönetimi
-        amacıyla Google hesabınızın <strong>e-posta adresi</strong>, <strong>ad-soyad</strong> ve
-        <strong>profil görseli</strong> bilgileri okunur. Bu bilgiler herhangi bir sunucuya
-        aktarılmaz veya üçüncü taraflarla paylaşılmaz; yalnızca kendi tarayıcınızın yerel
-        hafızasında (<code>localStorage</code>) saklanır.
+        Google (Gmail) veya E-posta ile giriş kullanıldığında yalnızca kimlik doğrulama, abonelik
+        paketi ve günlük sorgu kotası yönetimi amacıyla <strong>e-posta adresi</strong>,
+        <strong>ad-soyad</strong> ve varsa <strong>profil görseli</strong> bilgileri okunur ve
+        yetkili veritabanında saklanır. Bu bilgiler üçüncü taraflarla paylaşılmaz veya pazarlama
+        amacıyla kullanılmaz.
       </p>
-      <p>İletişim: <a href="mailto:dynnst@gmail.com">dynnst@gmail.com</a></p>
     </div>
 
     <div class="card">
       <h2>English</h2>
       <p>
-        <strong>CEZAM Web</strong> is a client-side web application running statically in the
-        browser without any external backend server or remote database.
+        <strong>CEZAM Web</strong> is a visa and overstay penalty calculator using Firebase
+        Authentication and Cloud Firestore for secure quota and subscription management.
       </p>
       <p>
-        When signing in with Google, only your verified <strong>email address</strong>,
-        <strong>display name</strong>, and <strong>profile picture URL</strong> are read via Google
-        Identity Services strictly for session identification and local quota/role management. No
-        personal data is transmitted to or stored on external servers; session state remains solely
-        in your browser's local storage.
+        When signing in with Google or Email/Password, only your <strong>email address</strong>,
+        <strong>display name</strong>, and optional <strong>profile picture URL</strong> are stored
+        strictly for authentication, plan permissions, and daily quota enforcement. Personal data is
+        never sold or shared with third parties.
       </p>
-      <p>Contact: <a href="mailto:dynnst@gmail.com">dynnst@gmail.com</a></p>
     </div>
 
     <p style="margin-top: 24px"><a href="./">← Uygulamaya Dön / Back to App</a></p>

@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 10mm; }
+  body { font-family: Arial, sans-serif; font-size: 12px; color: #000; }
+</style>
+</head>
+<body>
+<h3 align="center">VİZE İHLALİ İŞLEM FORMU /VISA VIOLATION FORM</h3>
+<table width="400" border="0">
+  <tbody>
+    <tr>
+      <td>Adı Soyadı /Name/Surname</td>
+      <td>{{NAME}}<br></td>
+    </tr>
+    <tr>
+      <td>Uyruğu / Nationality</td>
+      <td>{{ORGIN}}</td>
+    </tr>
+    <tr>
+      <td>Pasaport No / Passport No</td>
+      <td>{{PASSPORT}}</td>
+    </tr>
+  </tbody>
+</table>
+<span style="font-size: 14px"><br>
+</span>
+<table width="800" border="0">
+  <tbody>
+    <tr>
+      <td colspan="2" style="font-size: 12px">
+*  Ülkemize Giriş Tarihiniz ve Vize süreniz  Date of entry into country / Notification Date and visa validity</td>
+      <td style="font-size: 16px"><strong>{{EDATE}}</strong></td>
+      <td><table width="100%" border="0">
+        <tbody>
+          <tr>
+            <td width="8%"><strong>{{VDAY}}</strong></td>
+            <td width="9%"><strong>&nbsp;Day(s)</strong></td>
+          </tr>
+        </tbody>
+      </table></td>
+    </tr>
+    <tr>
+      <td colspan="2" style="font-size: 12px"><table width="100%" border="0">
+        <tbody>
+          <tr>
+            <td>*&nbsp;&nbsp;Ülkemizden çıkış için müracaat tarihiniz/ The date that you are applying to leave the country</td>
+            <td>:</td>
+
+          </tr>
+        </tbody>
+      </table></td>
+      <td style="font-size: 16px"><strong>{{TODAY}}</strong></td>
+      <td>&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="font-size: 12px">*&nbsp;&nbsp;Ülkemizden çıkış yapmanız gereken tarih/ The date that you were meant to leave the country</td>
+      <td style="font-size: 12px">:</td>
+      <td style="font-size: 16px"><strong>{{SEDATE}}</strong></td>
+      <td>&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="font-size: 12px">*&nbsp;&nbsp;Ülkemize giriş yapabileceğiniz tarih/&nbsp;(Giriş yasağınızın otomatik olarak iptal edileceği tarih) / &nbsp;&nbsp;&nbsp; The date on which the ban on entry will be automatically canceled&nbsp;</td>
+      <td style="font-size: 12px">:</td>
+      <td style="font-size: 16px"><strong>{{CANENT}}</strong></td>
+      <td>&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="font-size: 12px">*&nbsp;Tebliğ Edilen, Tahdit Çıkış&nbsp; veya İkamet Teskere Bitiş Tarihi / End date of notified or limitation date or residence permit</td>
+      <td style="font-size: 12px">:</td>
+      <td style="font-size: 16px"><strong>{{SEDATE}}</strong></td>
+      <td>&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="font-size: 12px">*&nbsp;&nbsp;Vize ihlal süreniz / Visa violation period</td>
+      <td style="font-size: 12px">:</td>
+      <td style="font-size: 16px"><strong>{{FINETIME}}</strong></td>
+      <td>&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="font-size: 12px">*&nbsp;&nbsp;Vize ihlali için ödenecek ücret / Penalty for visa violation</td>
+      <td style="font-size: 12px">:</td>
+      <td colspan="2" style="font-size: 19px"><strong style="font-size: 19px; font-weight: 900;">{{FINET}} TL</strong></td>
+    </tr></tbody></table>
+<span style="font-size: 14px"><br>
+</span>
+<table width="800" border="0">
+  <tbody>
+    <tr>
+      <td style="font-size: 12px"><p>Sayın&nbsp;<span style="color: rgb(0, 0, 0); font-size: 13px;">{{NAME}}</span>&nbsp;Ülkemizdeki yasal kalış sürenizi ihlal etmiş bulunmaktasınız.{{S}}Vize ihlal ücretini ödemediğiniz için hakkınızda ülkemize&nbsp;<strong>{{FINEDAY}}&nbsp;</strong>Gün giriş yasağı uygulanacaktır.&nbsp; Hakkınızda girilecek&nbsp;Tahdit kodu {{TCODE}}{{F}}</p>
+       
+      <hr>
+      <table width="800" border="0">
+  <tbody>
+    <tr>
+      <td> Dear Madame/Sir&nbsp;<span style="font-size: 13px;">{{NAME}}</span>&nbsp;You have overstayed your visa.{{S1}} As you have not paid the relevant fine, a  ban on your re-entering Turkey will be put into practise{{FINEDAY}}  Entry Ban Code {{TCODE}}{{F1}}</td>
+    </tr>
+  </tbody>
+</table>
+
+      </td>
+    </tr>
+  </tbody>
+</table>
+<span style="font-size: 14px"><br>
+</span>
+<table align="center" width="400" border="0">
+  <tbody>
+    <tr>
+      <td>Düzenleme Tarihi / Dated On:</td>
+      <td><strong>{{TODAY}}</strong></td>
+    </tr>
+  </tbody>
+</table>
+<span style="font-size: 14px"><br>
+</span>
+<table width="800" border="0">
+  <tbody>
+    <tr align="center">
+      <td>Yolcu İmzası</td>
+      <td>Pasaport Kontrol Polisi</td>
+    </tr>
+    <tr align="center">
+      <td>Signature of passenger</td>
+      <td>Passport police officer</td>
+    </tr>
+    <tr align="center">
+      <td><strong>&nbsp;{{NAME}}</strong></td>
+      <td><strong>{{POLICE}}</strong></td>
+    </tr>
+  </tbody>
+</table>
+<span style="font-size: 14px"><br>
+</span>
+<table width="800" border="0">
+  <tbody>
+    <tr>
+      <td>Formu okudum, imzaladım ve kopyasını aldım / I have read the form, signed it,and have a copy of the form</td>
+    </tr>
+  </tbody>
+</table>
+<span style="font-size: 14px"><br>
+</span>
+<table width="800" border="0">
+  <tbody>
+    <tr align="center">
+      <td><strong>O N A Y</strong></td>
+    </tr>
+    <tr align="center">
+      <td>APPROVAL</td>
+    </tr>
+    <tr align="center">
+      <td>{{USER}}</td>
+    </tr>
+  </tbody>
+</table>
+<span style="font-size: 14px"><br>
+</span>
+<table width="800" border="0">
+  <tbody>
+  <tr>
+						<th scope="col" style="width:10"><span style="font-size:10px">1</span></th>
+						<td style="text-align:left"><span style="font-size:10px">İkamet Harçları 492 sayılı Harçlar kanununun 6 sayılı tarifesine göre her yıl Maliye Bakanlığınca Belirlenmektedir./</span><span style="font-size: 10px;">Residence Fees are determined by the Ministry of Finance every year according to the tariff no. 6 of the Fees Law No. 492.</span></td>
+					</tr>
+					<tr>
+						<th scope="row" style="width:10"><span style="font-size:10px">2</span></th>
+						<td style="text-align:left"><span style="font-size:10px">Hakkınızda konulmuşsa, konulan ülkemize giriş yasağının kaldırılması için Türkiye Cumhuriyeti dış temsilciliklerine özel amaçlı vize için müracaat ediniz./</span><span style="font-size: 10px;">If it has been placed about you, apply for a special purpose visa to the foreign representatives of the Republic of Turkey in order to lift the ban on entry to our country.</span></td>
+					</tr>
+					<tr>
+						<th scope="row" style="width:20"><span style="font-size:10px">3</span></th>
+						<td style="text-align:left"><span style="font-size:10px">Vize ihlali nedeniyle hakkınızda uygulanan "N" veya "Ç" tahdit kodlarıyla ilgili , 60(altmış) gün içerisinde İdare mahkemesine başvuru yapmanız gerekmektedir./</span><span style="font-size: 10px;">You must apply to the Administrative Court within 60 (sixty) days regarding the "N" or "C" restriction codes applied to you due to visa violation.</span></td>
+					</tr>
+					<tr>
+						<th scope="row" style="width:20"><span style="font-size:10px">4</span></th>
+						<td style="text-align:left"><span style="font-size:10px">Tahdit iş ve işlemler ile ilgili uygulamalar Göç İdaresi Genel Müdürlüğü'nün 22/07/2020 tarih ve 2020/17 sayılı genelgeye istinaden yapılmaktadır./</span><span style="font-size: 10px;">Applications related to the restriction works and transactions are made in accordance with the circular numbered 2020/17 dated 22/07/2020 of the General Directorate of Migration Management.</span></td>
+					</tr>
+					<tr>
+						<th scope="row" style="width:20"><span style="font-size:10px">5</span></th>
+						<td style="text-align:left"><span style="font-size:10px">Vize ihlalinde bulunan yolcularla ilgili yurda giriş kısıtlama kararlarına ilişkin uygulama 2020/17 sayılı genelgenin Madde 6'nın "A" ve "B" bentlerine istinaden uygulanır./</span><span style="font-size: 10px;">Implementation regarding entry restriction decisions for passengers with visa violations is applied pursuant to subparagraphs "A" and "B" of Article 6 of circular numbered 2020/17.</span></td>
+					</tr>
+					<tr>
+						<th scope="row" style="width:20"><span style="font-size:10px">6</span></th>
+						<td style="text-align:left"><span style="font-size:10px">6458 Sayılı Yabancılar ve Uluslararası Koruma Kanununun "9","15","102" Maddeleri./</span><span style="font-size: 10px;">Articles "9","15","102" of the Foreigners and International Protection Law No. 6458</span></td>
+					</tr>
+					<tr>
+						<th scope="row" style="width:20"><span style="font-size:10px">7</span></th>
+						<td style="text-align:left"><span style="font-size:10px">17/03/2016 tarihli ve 29656 sayılı Yabancılar ve Uluslararası Koruma Kanununun Uygulamasına İlişkin Yönetmeliğin 8. ve 9. Maddeleri./</span><span style="font-size: 10px;">Articles 8 and 9 of the Regulation on the Implementation of the Law on Foreigners and International Protection dated 17/03/2016 and numbered 29656</span></td>
+					</tr>
+					<tr>
+						<th scope="row" style="width:20"><span style="font-size:10px">8</span></th>
+						<td style="text-align:left"><span style="font-size:10px">Göç İdaresi Başkanlığı'nın 06.01.2022 tarih ve V-157 İdari Takip Kodu Görüş Talebi Konulu Yazısı.</span><span style="font-size: 10px;">Letter of the Directorate of Migration Management, dated 06.01.2022, on V-157 Administrative Tracking Code, Request for Opinion</span></td>
+					</tr>
+  </tbody>
+</table>
+
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+
+
+<p align="center"><img src="../img/goc.jpg" width="200" height="95" class="note-float-left" style="float: left;"></p>
+
+<table width="800" border="0" align="center">
+  <tbody>
+    <tr align="center">
+      <td>İdari Para Cezalarına İlişkin N Kodlu Ön İzin Kararı Tebliğ Formu<br>
+      Notification Form for Code N Preliminary Permission Decision Regarding Administrative Fines</td>
+    </tr>
+  </tbody>
+  
+</table>
+
+<table width="800" border="0">
+  <tbody>
+    <tr>
+      <td align="center"><strong style="font-size: 14px">Yabancıya İlişkin Bilgiler&nbsp;–&nbsp;Information on the Foreigner</strong></td>
+    </tr>
+  </tbody>
+</table>
+
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <td style="font-size: 12px">Adı –&nbsp;Name</td>
+      <td style="font-size: 12px"><strong>{{FIRSTNAME}}</strong></td>
+    </tr>
+    <tr>
+      <td style="font-size: 12px">Soyadı –&nbsp;Surname</td>
+      <td style="font-size: 12px"><strong>{{LASTNAME}}</strong></td>
+    </tr>
+    <tr>
+      <td style="font-size: 12px">Baba Adı –&nbsp;Father’s Name</td>
+      <td style="font-size: 12px"><strong>{{FATHERNAME}}</strong></td>
+    </tr>
+    <tr>
+      <td style="font-size: 12px">Anne Adı –&nbsp;Mother’s Name</td>
+      <td style="font-size: 12px"><strong>{{MOTHERNAME}}</strong></td>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <td>Doğum Tarihi –&nbsp;Date of Birth</td>
+      <td><strong>{{BIRTHDATE}}</strong></td>
+      <td>Uyruğu –&nbsp;Nationality</td>
+      <td><strong>{{ORGIN}}</strong></td>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <td>İletişim Dili –&nbsp;Communication Language</td>
+      <td><strong>{{ORGIN}}</strong></td>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <td>Karar ve Değerlendirmeye İlişkin Bilgiler –&nbsp;Information about the Decision and Evaluation</td>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th width="518" rowspan="2" scope="col">Giriş Yasağı Kararı Başlangıç-Bitiş Tarihi –&nbsp;Start Date of Entry Ban Decision</th>
+      <th width="53" scope="col">1-</th>
+      <th width="207" scope="col">{{TODAY}}</th>
+    </tr>
+    <tr>
+      <th scope="col">2-</th>
+      <th scope="col">&nbsp;</th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th style="font-size: 12px" scope="col">* Bu alana giriş yasağı kararının başlangıç tarihi yazılacaktır.</th>
+      <th style="font-size: 12px" scope="col">Enter start date of entry ban decision to this field</th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th style="font-size: 12px" scope="col">** Bu alana giriş yasağı kararının bitiş tarihi yazılacaktır.</th>
+      <th style="font-size: 12px" scope="col">Enter end date of entry ban decision to this field.</th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="0">
+  <tbody>
+    <tr>
+      <th style="text-align: justify; font-size: 12px;"><li style="text-align:center"><strong>Ön İzin Kararı –&nbsp;Preliminary Permission Decision</strong></li>
+        <li><strong>6458 sayılı Yabancılar ve Uluslararası Koruma Kanunun 9 uncu maddesi uyarınca gerçekleştirilen değerlendirme neticesinde,&nbsp;<a name="_Hlk43629860">………….</a>&nbsp;Valiliği (İl Göç İdaresi Müdürlüğü) tarafından hakkınızda ön izin kararı alınmıştır. –&nbsp;<em>As a result of the evaluation conducted in accordance with the Article 9 of the Law on Foreigners and International Protection numbered 6458, Governorship of&nbsp;</em>………….<em>&nbsp;(Provincial Directorate of Migration Management) has resolved to adopt a preliminary permission decision against you.</em></strong></li><em>
+        <li><strong>
+        Hakkınızda ön izin kararı alınmasına dayanak teşkil eden husus/hususlar sebebiyle; -&nbsp;<a name="_Hlk43632705"><em>Based on the particular/particulars constituting grounds for adopting a preliminary permission decision against you;</em></a>&nbsp;</strong></li>
+        <li><strong>&nbsp;İkamet izninizin iptali için gerekli işlemler başlatılacaktır. -&nbsp;<a name="_Hlk43632761"><em>Respective procedures will be commenced for cancelling your residence permit.</em></a>&nbsp;</strong></li>
+        <li><strong>Çalışma izninizin iptali için gerekli işlemler başlatılacaktır. -&nbsp;<em>Respective procedures will be commenced for cancelling your work permit.</em></strong></li>
+        <li><strong><u>İdari para cezanızı ödememeniz nedeni ile hakkınızda alınan ön izin kararı, idari para cezasının ödendiğine ilişkin makbuzun idareye tebliğ edilmesi halinde kaldırılır ve&nbsp;</u>girişinize engel olacak başka bir hususun bulunmaması kaydıyla<u>&nbsp;Türkiye’ye girişinize izin verilir.</u>&nbsp;</strong></li>
+        <li><strong><em>&nbsp;<u>The preliminary permission decision adopted against you on the grounds of non-payment of the administrative fine imposed on you will be rescinded provided that the receipt of payment of the respective administrative fine is submitted to the directorate</u>, and&nbsp;<u>the permission of entry to Turkey</u>&nbsp;will be granted to you on condition that no other particulars barring you from entering Turkey are determined.</em></strong></li>
+        <li style="text-align:center"><strong>Ön İzin Kararına Karşı Yargı Yoluna Başvuru –&nbsp;<a name="_Hlk43633474">Resort to the Jurisdiction Against the Preliminary Permission Decision</a>&nbsp;</strong></li>
+        <li><strong>Şahsınız veya yasal temsilciniz ya da avukatınız tarafından, ön izin kararına karşı, kararın tebliğinden itibaren 60 (altmış) gün içinde idare mahkemesine başvurulabilir. –&nbsp;<a name="_Hlk43633494"><em>You or your legal representative or lawyer may appeal against the preliminary permission decision to the Administrative Court within 60 (sixty) days from the notification of the decision.</em></a></strong></li>
+        <li><strong>Mahkemeye başvuran kişi, ön izin kararı veren makama da başvurusunu bildirir. –&nbsp;<a name="_Hlk43633548"><em>The applicant who applied to the Court also notifies the authority of the preliminary permission decision.</em></a></strong></li>
+        <li><strong>Mahkemeye yapılan başvurular ön izin kararını durdurmaz. –&nbsp;<a name="_Hlk43633568"><em>Applications made to the Court does not suspend the preliminary permission decision.</em></a></strong></li>
+        <strong>
+        
+      </strong></em></th>
+    </tr>
+  </tbody>
+</table>
+
+
+
+
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th style="text-align:justify; font-size:12px">Bu belge, bir nüshası avukatına/yabancıya/yasal temsilcisine verilmek üzere iki nüsha olarak hazırlanmış olup, hakkında sınır dışı etme kararı alınan yukarıda açık kimliği yazılı yabancıya kendi dilinde/anladığı dilde,&nbsp;<a name="_Hlk43631423"><em>{{TODAY}}&nbsp;&nbsp;</em></a>tarihinde ve&nbsp;&nbsp;<a name="_Hlk43631423"><em>{{TOTIME}}&nbsp;</em></a>saatinde yazılı olarak tebliğ edilmiş ve imza altına alınarak bir sureti tebellüğ edene verilmiştir. –&nbsp;<a name="_Hlk43633584"><em>This document has been issued in duplicate so a copy can be given to the lawyer/foreigner/legal representative and the foreigner, whose open identity is given above and upon whom the deportation decision has been imposed, has been notified in writing in his own language/language of comprehension on&nbsp;&nbsp;</em></a><a name="_Hlk43631423"><em>{{TODAY}}&nbsp;</em></a><a name="_Hlk43633584"><em>at&nbsp;</em></a><a name="_Hlk43631423"><em>{{TOTIME}}</em></a><em>&nbsp;and one copy has been given to the notified with a signature.</em></th>
+    </tr>
+  </tbody>
+</table>
+<br>
+<table width="800" border="0" align="center">
+  <tbody>
+    <tr align="center">
+      <th scope="col"><strong>Tebliğ Eden</strong></th>
+      <th scope="col"><strong>Tebellüğ Eden</strong></th>
+    </tr>
+    <tr align="center">
+      <th scope="row"><strong>Notifying Party</strong></th>
+      <td scope="col"><strong>Notified</strong></td>
+    </tr>
+    <tr align="center">
+      <th scope="row"><strong>{{USER}}</strong></th>
+      <td><strong>{{NAME}}</strong></td>
+    </tr>
+  </tbody>
+</table>
+<p>&nbsp;</p>
+
+<p align="center"><span style="text-align: left;"><br>{{ÇS}}</span><br></p>
+
+
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+<p>&nbsp;</p>
+
+<p align="center"><img src="../img/goc.jpg" width="200" height="95" class="note-float-left" style="float: left;"></p>
+<br>
+<table width="800" border="0">
+  <tbody>
+    <tr>
+      <th> Ç Kodlu Giriş Yasağı Kararı Tebliğ Formu / Code Ç – Entry Ban Notification Form</th>
+    </tr>
+  </tbody>
+</table>
+<br>
+<table width="800" border="0">
+  <tbody>
+    <tr>
+      <th scope="col">Yabancıya İlişkin Bilgiler – Information on the Foreigner</th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th scope="col"><strong>Adı –&nbsp;</strong>Name</th>
+      <th scope="col">{{FIRSTNAME}}</th>
+    </tr>
+    <tr>
+      <th scope="row"><strong>Soyadı –&nbsp;</strong>Surname</th>
+      <td>{{LASTNAME}}</td>
+    </tr>
+    <tr>
+      <th scope="row"><strong>Baba Adı –&nbsp;</strong>Father’s Name</th>
+      <td>{{FATHERNAME}}</td>
+    </tr>
+    <tr>
+      <th scope="row"><strong>Anne Adı –&nbsp;</strong>Mother’s Name</th>
+      <td>{{MOTHERNAME}}</td>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th scope="col"><strong>Doğum Tarihi –&nbsp;</strong>Date of Birth</th>
+      <th scope="col">{{BIRTHDATE}}</th>
+      <th scope="col"><strong>Uyruğu –&nbsp;</strong>Nationality</th>
+      <th scope="col">{{ORGIN}}</th>
+    </tr>
+    <tr>
+      <th scope="row"><strong>İletişim Dili –&nbsp;</strong>Communication Language</th>
+      <th colspan="3" scope="row">{{ORGIN}}</th>
+    </tr>
+    <tr>
+      <th colspan="4" scope="row"><strong>Karar ve Değerlendirmeye İlişkin Bilgiler –&nbsp;</strong>Information about the Decision and Evaluation</th>
+    </tr>
+    <tr>
+      <th colspan="4" scope="row"><strong>Giriş Yasağı Kararı Başlangıç-Bitiş Tarihi –&nbsp;</strong>Start and End Date of Entry Ban Decision</th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th scope="col"><strong>Giriş Yasağı Kararı Başlangıç-Bitiş Tarihi –&nbsp;</strong>Start and End Date of Entry Ban Decision</th>
+      <th scope="col">{{TODAY}}</th>
+      <th scope="col">{{CANENT}}</th>
+    </tr>
+    <tr>
+      <th scope="col"><strong>Tahdit Kodu / Restriction Code</strong></th>
+      <th colspan="2" scope="col"><h5>{{TCODE}}</h5></th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th scope="col">* Bu alana giriş yasağı kararının başlangıç tarihi yazılacaktır. –&nbsp;<em>*&nbsp;</em><em>Enter start date of entry ban decision to this field.</em> <br>
+      ** Bu alana giriş yasağı kararının bitiş tarihi yazılacaktır. –&nbsp;<em>**&nbsp;</em><em>Enter end date of entry ban decision to this field.</em></th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th scope="col"><ol start="1" type="1">
+        <li><strong>Giriş Yasağı Kararı –&nbsp;</strong><strong>Entry Ban Decision</strong></li>
+      </ol></th>
+    </tr>
+  </tbody>
+</table>
+
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th scope="col">6458 sayılı Yabancılar ve Uluslararası Koruma Kanunun 9 uncu maddesi uyarınca gerçekleştirilen değerlendirme neticesinde, Göç İdaresi Genel Müdürlüğü / …………. Valiliği (İl Göç İdaresi Müdürlüğü) tarafından hakkınızda giriş yasağı kararı alınmıştır. –&nbsp;<em>As a result of the evaluation conducted in accordance with the Article 9 of the Law on Foreigners and International Protection numbered 6458, Directorate General of Migration Management / Governorship of …………. (Provincial Directorate of Migration Management) has resolved to impose an entry ban on you.</em></th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th style="text-align: justify; font-size: 9px;" scope="col"><ul>
+        <li>Hakkınızda giriş yasağı kararı alınmasına dayanak teşkil eden husus/hususlar sebebiyle; -&nbsp;<em>Based on the particular/particulars constituting grounds for imposing an entry ban on you;</em></li>
+        <li><em>İkamet izninizin iptali için gerekli işlemler başlatılacaktır. –&nbsp;<a name="_Hlk43630024"><em>Respective procedures will be commenced for cancelling your residence permit.</em></a>&nbsp;</em></li>
+        <li><em>Çalışma izninizin iptali için gerekli işlemler başlatılacaktır. –&nbsp;<em>Respective procedures will be commenced for cancelling your work permit.</em></em></li>
+        <li><u>Türkiye’ye giriş kısıtlama süresi içerisinde giriş yapmak istemeniz halinde, Türkiye Cumhuriyeti Dış Temsilciliklerinden amacına uygun (özel meşruhatlı) vize almanız gerekmektedir. –&nbsp;</u><em><u>If you wish to enter Turkey during your entry restriction period, you are required to obtain the relevant visa (annotated visa) from Foreign Representative Offices of the Republic of Turkey.&nbsp;</u></em></li>
+        <li><em><u>Hakkınızda tahsis edilen giriş yasağı süresinin sona ermesi yüz seksen günde doksan gün kuralının uygulanmasına engel teşkil etmemektedir. Her halükârda vizenin veya vize muafiyetinin Türkiye’de sağladığı kalış süresi, her yüz seksen günde doksan günü geçemez. –&nbsp;<em>Note that the expiration of the entry ban period imposed on you does not constitute any impediment for implementing the rule of ninety days in one hundred and eighty days. In any case, the duration of stay in Turkey granted by the visa or the visa exemption cannot exceed ninety days in every one hundred and eighty days.</em></u></em></li>
+        <li><em><u><em><u>Hakkınızda alınan giriş yasağı kararının süresi dolmuş olsa dahi idari para cezanızı ödememenizden kaynaklanan ön izin kararına ilişkin hükümler saklıdır. -&nbsp;</u><em><u>All provisions with respect to the preliminary permission decision stemming from the non-payment of your administrative fine are reserved regardless of the expiration of the entry ban decision imposed on you.</u></em></em></u></em></li>
+      </ul></th>
+    </tr>
+  </tbody>
+</table>
+
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th scope="col"><ol start="2" type="1">
+        <li><strong>Giriş Yasağı Kararına Karşı Yargı Yoluna Başvuru –&nbsp;</strong><strong>Resort to the Jurisdiction Against the Entry Ban Decision</strong></li>
+      </ol></th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th style="text-align: justify; font-size: 9px;" scope="col"><ul>
+        <li>Şahsınız veya yasal temsilciniz ya da avukatınız tarafından, giriş yasağı kararına karşı, kararın tebliğinden itibaren 60 (altmış) gün içinde idare mahkemesine başvurulabilir. –&nbsp;<a name="_Hlk43631319"><em>You or your legal representative or lawyer may appeal against the entry ban decision to the Administrative Court within 60 (sixty) days from the notification of the decision.</em></a></li>
+        <li>Mahkemeye başvuran kişi, giriş yasağı kararı veren makama da başvurusunu bildirir. –&nbsp;<a name="_Hlk43631350"><em>The applicant who applied to the Court also notifies the authority of the entry ban decision.</em></a></li>
+        <li>Mahkemeye yapılan başvurular giriş yasağı kararını durdurmaz. –&nbsp;<a name="_Hlk43631381"><em>Applications made to the Court does not suspend the entry ban decision.</em></a></li>
+      </ul></th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="1">
+  <tbody>
+    <tr>
+      <th style="text-align: justify; font-size: 12px;" scope="col">Bu belge, bir nüshası avukatına/yabancıya/yasal temsilcisine verilmek üzere iki nüsha olarak hazırlanmış olup, hakkında sınır dışı etme kararı alınan yukarıda açık kimliği yazılı yabancıya kendi dilinde/anladığı dilde,&nbsp;<strong>{{TODAY}}</strong>&nbsp;tarihinde ve&nbsp;<strong>{{TOTIME}}</strong>&nbsp;saatinde yazılı olarak tebliğ edilmiş ve imza altına alınarak bir sureti tebellüğ edene verilmiştir. –&nbsp;<a name="_Hlk43631423"><em>This document has been issued in duplicate so a copy can be given to the lawyer/foreigner/legal representative and the foreigner, whose open identity is given above and upon whom the deportation decision has been imposed, has been notified in writing in his own language/language of comprehension on {{TODAY}} at {{TOTIME}} and one copy has been given to the notified with a signature.</em></a></th>
+    </tr>
+  </tbody>
+</table>
+<table width="800" border="0">
+  <tbody>
+    <tr>
+      <th style="text-align: center" scope="col"><strong>Tebliğ Eden</strong></th>
+      <th style="text-align: center" scope="col"><strong>Tebellüğ Eden</strong></th>
+    </tr>
+    <tr>
+      <th style="text-align: center" scope="row"><strong>Notifying Party</strong></th>
+      <td style="text-align: center"><strong>Notified</strong></td>
+    </tr>
+    <tr>
+      <th style="text-align: center" scope="row"><strong>{{USER}}</strong></th>
+      <td style="text-align: center"><strong>{{NAME}}</strong></td>
+    </tr>
+  </tbody>
+</table>
+</body>
+</html>

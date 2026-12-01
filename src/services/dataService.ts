@@ -1,0 +1,117 @@
+import { createEmptyCezamData, parseCezamData } from '../engine/penaltyCalculator';
+import type { CezamData, ManualCalculationSettings, PrintAuthoritySettings } from '../types/cezam';
+
+const STORAGE_KEYS = {
+  cezamData: 'cezam_web_data_v2',
+  manualSettings: 'cezam_web_manual_settings_v1',
+  printAuthority: 'cezam_web_print_authority_v1',
+  exchangeOverrides: 'cezam_web_exchange_v1',
+  defterOverride: 'cezam_web_defter_v1',
+  visaFeeOverride: 'cezam_web_visafee_v1',
+  language: 'cezam_web_lang_v1',
+};
+
+export const DEFAULT_MANUAL_SETTINGS: ManualCalculationSettings = {
+  oneTime: 90,
+  longStay: 90,
+  firstMonth: 0,
+  monthStep: 0,
+  dayStart: 0,
+  dayStep: 0,
+  currency: 'USD',
+};
+
+export const DEFAULT_PRINT_AUTHORITY: PrintAuthoritySettings = {
+  borderGate: 'SABİHA GÖKÇEN HAVALİMANI ŞUBE MÜDÜRLÜĞÜ',
+  valilik: 'İSTANBUL VALİLİĞİ',
+  buro: 'Pasaport Kontrol Büro Amirliği',
+  officerTitle: 'Polis Memuru',
+  legalNoticeText:
+    '6458 sayılı Yabancılar ve Uluslararası Koruma Kanunun 9 uncu ve 54 üncü maddeleri uyarınca gerçekleştirilen değerlendirme neticesinde giriş yasağı ve idari para cezası kararı tebliğ edilmiştir.',
+  legalAppealText:
+    'İşbu karara karşı tebliğ tarihinden itibaren 30 gün içinde yetkili İdare Mahkemesine iptal davası açma hakkınız bulunmaktadır. Dava açılması kararın icrasını kendiliğinden durdurmaz.',
+};
+
+export async function loadInitialCezamData(): Promise<CezamData> {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.cezamData);
+    if (saved) {
+      const parsed = JSON.parse(saved) as Record<string, unknown>;
+      return parseCezamData(parsed);
+    }
+  } catch {
+    // Fallback to static JSON asset
+  }
+
+  try {
+    const response = await fetch('./data/cezam_data.json', { cache: 'no-cache' });
+    if (!response.ok) return createEmptyCezamData();
+    const raw = (await response.json()) as Record<string, unknown>;
+    return parseCezamData(raw);
+  } catch {
+    return createEmptyCezamData();
+  }
+}
+
+export async function resetToBundledCezamData(): Promise<CezamData> {
+  localStorage.removeItem(STORAGE_KEYS.cezamData);
+  localStorage.removeItem(STORAGE_KEYS.exchangeOverrides);
+  localStorage.removeItem(STORAGE_KEYS.defterOverride);
+  localStorage.removeItem(STORAGE_KEYS.visaFeeOverride);
+  const response = await fetch('./data/cezam_data.json', { cache: 'no-cache' });
+  if (!response.ok) return createEmptyCezamData();
+  const raw = (await response.json()) as Record<string, unknown>;
+  return parseCezamData(raw);
+}
+
+export function saveCustomCezamData(data: CezamData): void {
+  const raw = {
+    version: data.version,
+    generatedAt: data.generatedAt ?? new Date().toISOString().slice(0, 19),
+    params: data.params,
+    countries: data.embeddedCountries,
+    exchange: data.exchange,
+    defter: { price: data.defterPrice, currency: 'TRY' },
+    tgvh: data.tgvh.map((t) => ({ year: t.year, price: t.price, currency: 'TRY' })),
+    uvr: data.uvr,
+    auh: data.auh,
+    tkod: data.tkod,
+  };
+  localStorage.setItem(STORAGE_KEYS.cezamData, JSON.stringify(raw));
+}
+
+export function loadManualSettings(): ManualCalculationSettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.manualSettings);
+    if (raw) return { ...DEFAULT_MANUAL_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    // ignore
+  }
+  return { ...DEFAULT_MANUAL_SETTINGS };
+}
+
+export function saveManualSettings(settings: ManualCalculationSettings): void {
+  localStorage.setItem(STORAGE_KEYS.manualSettings, JSON.stringify(settings));
+}
+
+export function loadPrintAuthority(): PrintAuthoritySettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.printAuthority);
+    if (raw) return { ...DEFAULT_PRINT_AUTHORITY, ...JSON.parse(raw) };
+  } catch {
+    // ignore
+  }
+  return { ...DEFAULT_PRINT_AUTHORITY };
+}
+
+export function savePrintAuthority(settings: PrintAuthoritySettings): void {
+  localStorage.setItem(STORAGE_KEYS.printAuthority, JSON.stringify(settings));
+}
+
+export function loadSavedLanguage(): string {
+  return localStorage.getItem(STORAGE_KEYS.language) ?? 'tr';
+}
+
+export function saveLanguage(lang: string): void {
+  localStorage.setItem(STORAGE_KEYS.language, lang);
+}

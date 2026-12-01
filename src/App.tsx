@@ -1,0 +1,629 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Calculator, Plus, Trash2 } from 'lucide-react';
+import { AccountModal } from './components/AccountModal';
+import { AdminUsersModal } from './components/AdminUsersModal';
+import { DateInput } from './components/DateInput';
+import { HeaderBar } from './components/HeaderBar';
+import { PlansModal } from './components/PlansModal';
+import { PrintDialogModal } from './components/PrintDialogModal';
+import { ResultCard } from './components/ResultCard';
+import { SystemSettingsModal } from './components/SystemSettingsModal';
+import { countriesForSelection, countryDisplayName } from './engine/countryHelpers';
+import { formatDate, isAfter, isChildOn, parseDate, todayUtc } from './engine/dateUtils';
+import {
+  createEmptyCezamData,
+  findAuh,
+  findUvr,
+  getAllCountries,
+  parseCezamData,
+  paymentOptionsForVisa,
+  PenaltyCalculator,
+  usesSpecialVisaDate,
+} from './engine/penaltyCalculator';
+import {
+  isRtlLanguage,
+  localizePaymentLabel,
+  type SupportedLang,
+  tr,
+  trValue,
+} from './i18n/translations';
+import {
+  loadInitialCezamData,
+  loadManualSettings,
+  loadPrintAuthority,
+  loadSavedLanguage,
+  saveCustomCezamData,
+  saveLanguage,
+  saveManualSettings,
+  savePrintAuthority,
+} from './services/dataService';
+import { consumeCalculationQuota, getCurrentUser } from './services/quotaAuthService';
+import type {
+  CezamData,
+  DateRange,
+  EntryExitRow,
+  LocalUserRecord,
+  ManualCalculationSettings,
+  PenaltyResult,
+  PrintAuthoritySettings,
+} from './types/cezam';
+
+const calculator = new PenaltyCalculator();
+
+function makeRowId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function App() {
+  const [lang, setLang] = useState<SupportedLang>(
+    () => (loadSavedLanguage() as SupportedLang) || 'tr'
+  );
+  const [data, setData] = useState<CezamData>(() => createEmptyCezamData());
+  const [manualSettings, setManualSettings] = useState<ManualCalculationSettings>(() =>
+    loadManualSettings()
+  );
+  const [authoritySettings, setAuthoritySettings] = useState<PrintAuthoritySettings>(() =>
+    loadPrintAuthority()
+  );
+  const [visaFee, setVisaFee] = useState<number>(0);
+
+  const [currentUser, setCurrentUser] = useState<LocalUserRecord | null>(() => getCurrentUser());
+
+  // Form states
+  const [entryExitRows, setEntryExitRows] = useState<EntryExitRow[]>([
+    { id: makeRowId(), entry: '', exit: '' },
+  ]);
+  const [calculateType, setCalculateType] = useState<number>(1);
+  const [visa, setVisa] = useState<number>(2);
+  const [consularVisaDays, setConsularVisaDays] = useState<string>('');
+  const [specialVisaDate, setSpecialVisaDate] = useState<string>('');
+  const [passport, setPassport] = useState<number>(1);
+  const [country, setCountry] = useState<string>('');
+  const [birthDate, setBirthDate] = useState<string>('');
+  const [adultType, setAdultType] = useState<number>(2);
+  const [paymentType, setPaymentType] = useState<number>(1);
+
+  const [result, setResult] = useState<PenaltyResult | null>(null);
+  const [lastCalculatedRanges, setLastCalculatedRanges] = useState<DateRange[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Modals
+  const [showAccount, setShowAccount] = useState(false);
+  const [showPlans, setShowPlans] = useState(false);
+  const [showAdminUsers, setShowAdminUsers] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showPrint, setShowPrint] = useState(false);
+
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.planCode === 'admin';
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = isRtlLanguage(lang) ? 'rtl' : 'ltr';
+  }, [lang]);
+
+  useEffect(() => {
+    loadInitialCezamData().then((loaded) => {
+      setData(loaded);
+      const list = countriesForSelection(getAllCountries(loaded));
+      if (list.length > 0) {
+        setCountry((prev) => prev || list[0]);
+      }
+      if (loaded.tgvh.length > 0) {
+        setVisaFee(loaded.tgvh[loaded.tgvh.length - 1].price);
+      }
+    });
+  }, []);
+
+  const showToast = (msgOrKey: string) => {
+    const resolved = tr(lang, msgOrKey);
+    const text = resolved === msgOrKey ? msgOrKey : resolved;
+    setToast(text);
+    window.setTimeout(() => {
+      setToast((curr) => (curr === text ? null : curr));
+    }, 3400);
+  };
+
+  const handleLangChange = (next: SupportedLang) => {
+    setLang(next);
+    saveLanguage(next);
+  };
+
+  const selectableCountries = useMemo(
+    () => countriesForSelection(getAllCountries(data)),
+    [data]
+  );
+
+  const paymentOptions = useMemo(() => paymentOptionsForVisa(visa), [visa]);
+
+  const parsedBirthDate = useMemo(() => parseDate(birthDate), [birthDate]);
+
+  const handleBirthDateChange = (val: string) => {
+    setBirthDate(val);
+    const parsed = parseDate(val);
+    if (parsed) {
+      setAdultType(isChildOn(parsed, todayUtc()) ? 1 : 2);
+    }
+  };
+
+  const handleVisaChange = (nextVisa: number) => {
+    setVisa(nextVisa);
+    if (nextVisa === 5) {
+      setAdultType(1);
+    }
+    const opts = paymentOptionsForVisa(nextVisa);
+    if (opts.length > 0) {
+      setPaymentType(opts[0].value);
+    }
+    if (nextVisa === 7 && entryExitRows.length > 1) {
+      setEntryExitRows((rows) => [rows[0]]);
+    }
+  };
+
+  const handleAddRow = () => {
+    if (visa === 7) {
+      showToast('msg_v84_single');
+      return;
+    }
+    setEntryExitRows((prev) => {
+      const next = [...prev, { id: makeRowId(), entry: '', exit: '' }];
+      if (next.length > 1) {
+        setCalculateType(2);
+      }
+      return next;
+    });
+  };
+
+  const handleRemoveRow = (id: string) => {
+    if (entryExitRows.length <= 1) {
+      showToast('msg_minimum_row');
+      return;
+    }
+    setEntryExitRows((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const localizeError = (rawErr: string): string => {
+    if (rawErr.startsWith('error_row_date:')) {
+      const idx = rawErr.split(':')[1] || '1';
+      return trValue(lang, 'error_row_date', idx);
+    }
+    const translated = tr(lang, rawErr);
+    return translated === rawErr ? rawErr : translated;
+  };
+
+  const handleCalculate = () => {
+    setError(null);
+    try {
+      const parsedRanges: DateRange[] = entryExitRows.map((row, index) => {
+        const entry = parseDate(row.entry);
+        const exit = parseDate(row.exit);
+        if (!entry || !exit) {
+          throw new Error(`error_row_date:${index + 1}`);
+        }
+        if (isAfter(entry, exit)) {
+          throw new Error('error_date_order');
+        }
+        return { entry, exit };
+      });
+      parsedRanges.sort((a, b) => a.entry.getTime() - b.entry.getTime());
+
+      let calculationRanges = parsedRanges;
+      if (visa === 7 && parsedRanges.length > 1) {
+        throw new Error('error_v84_single');
+      }
+
+      if (usesSpecialVisaDate(visa)) {
+        const noticeDt = parseDate(specialVisaDate);
+        if (!noticeDt) {
+          throw new Error('error_notice_date');
+        }
+        const lastExit = parsedRanges.reduce(
+          (latest, r) => (isAfter(r.exit, latest) ? r.exit : latest),
+          parsedRanges[0].exit
+        );
+        calculationRanges = [{ entry: noticeDt, exit: lastExit }];
+      }
+
+      const cDays = Number.parseInt(consularVisaDays, 10) || 0;
+      if (visa === 3 && cDays <= 0) {
+        throw new Error('error_consular_days');
+      }
+
+      const activeCountry = country || selectableCountries[0] || '';
+      if (!isAdmin) {
+        const hasMainRule =
+          visa === 5 ||
+          findUvr(data, activeCountry, passport, visa, calculateType) !== null ||
+          ([4, 8, 10, 11, 12, 13, 14, 15].includes(visa) &&
+            (findUvr(data, activeCountry, passport, 2, 1) !== null ||
+              findUvr(data, activeCountry, passport, 1, 1) !== null));
+        const hasMainFee = findAuh(data, activeCountry) !== null;
+        if (!hasMainRule || !hasMainFee) {
+          throw new Error('error_data_missing');
+        }
+      }
+
+      const calcResult = calculator.calculate(
+        {
+          country: activeCountry,
+          passport,
+          visa,
+          consularVisaDays: cDays,
+          calculateType,
+          adultType,
+          entryExitPairs: calculationRanges,
+          manualRule: {
+            country: activeCountry || 'Manuel',
+            calculateType,
+            passportType: passport,
+            visaStatus: visa,
+            day: 180,
+            longStay: manualSettings.longStay,
+            oneTime: manualSettings.oneTime,
+            visaFeeEnabled: visaFee > 0 ? 1 : 0,
+          },
+          manualAuh: {
+            country: activeCountry,
+            firstMonth: manualSettings.firstMonth,
+            monthStep: manualSettings.monthStep,
+            dayStart: manualSettings.dayStart,
+            dayStep: manualSettings.dayStep,
+            currency: manualSettings.currency,
+          },
+          exchange: data.exchange,
+          defterPrice: data.defterPrice,
+          visaFee,
+          paymentType,
+        },
+        data
+      );
+
+      // Kota ve Oturum Kontrolu
+      const quota = consumeCalculationQuota();
+      if (!quota.allowed) {
+        if (quota.reasonKey === 'msg_login_required') {
+          showToast('msg_login_required');
+          setShowAccount(true);
+        } else {
+          showToast(quota.reasonKey);
+        }
+        return;
+      }
+
+      setCurrentUser(quota.user);
+      setResult(calcResult);
+      setLastCalculatedRanges(calculationRanges);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setResult(null);
+      setError(localizeError(msg));
+    }
+  };
+
+  const handleImportJsonFile = async (file: File) => {
+    if (!isAdmin) {
+      showToast('Bu alan sadece admin tarafından kullanılabilir.');
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = parseCezamData(JSON.parse(text) as Record<string, unknown>);
+      setData(parsed);
+      saveCustomCezamData(parsed);
+      if (parsed.tgvh.length > 0) {
+        setVisaFee(parsed.tgvh[parsed.tgvh.length - 1].price);
+      }
+      showToast(`JSON yüklendi (${parsed.uvr.length} UVR, ${parsed.auh.length} AUH)`);
+    } catch {
+      showToast('Geçersiz JSON dosyası.');
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <HeaderBar
+        lang={lang}
+        onChangeLang={handleLangChange}
+        borderGate={authoritySettings.borderGate}
+        currentUser={currentUser}
+        onOpenAccount={() => setShowAccount(true)}
+        onOpenPlans={() => setShowPlans(true)}
+        onOpenAdminUsers={() => setShowAdminUsers(true)}
+        onOpenSettings={() => setShowSettings(true)}
+        onImportJsonFile={handleImportJsonFile}
+      />
+
+      <main className="main-container">
+        <section className="card">
+          <div className="section-title">
+            <span>{tr(lang, 'date_and_type')}</span>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: '6px 12px', fontSize: 12.5 }}
+              onClick={handleAddRow}
+            >
+              <Plus size={15} />
+              {tr(lang, 'add_entry_exit')}
+            </button>
+          </div>
+
+          {entryExitRows.map((row, idx) => {
+            const isFirst = idx === 0;
+            return (
+              <div key={row.id} className="entry-row-card">
+                <div className="entry-row-grid">
+                  <DateInput
+                    label={tr(lang, isFirst ? 'last_entry' : 'past_entry')}
+                    value={row.entry}
+                    onChange={(val) =>
+                      setEntryExitRows((prev) =>
+                        prev.map((r) => (r.id === row.id ? { ...r, entry: val } : r))
+                      )
+                    }
+                  />
+                  <DateInput
+                    label={tr(lang, isFirst ? 'last_exit' : 'past_exit')}
+                    value={row.exit}
+                    onChange={(val) =>
+                      setEntryExitRows((prev) =>
+                        prev.map((r) => (r.id === row.id ? { ...r, exit: val } : r))
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-danger-outline"
+                    title={tr(lang, 'delete_row')}
+                    onClick={() => handleRemoveRow(row.id)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="form-grid" style={{ marginTop: 14 }}>
+            <div className="field">
+              <label>{tr(lang, 'calculation_type')}</label>
+              <select
+                className="select"
+                value={calculateType}
+                onChange={(e) => setCalculateType(Number(e.target.value))}
+              >
+                <option value={1}>{tr(lang, 'normal_calculation')}</option>
+                <option value={2}>{tr(lang, 'rule_180')}</option>
+                <option value={3}>{tr(lang, 'rule_30')}</option>
+                <option value={4}>{tr(lang, 'daily_penalty')}</option>
+                <option value={5}>{tr(lang, 'belarus_rule')}</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label>{tr(lang, 'visa')}</label>
+              <select
+                className="select"
+                value={visa}
+                onChange={(e) => handleVisaChange(Number(e.target.value))}
+              >
+                <option value={1}>{tr(lang, 'visa_required')}</option>
+                <option value={2}>{tr(lang, 'visa_exempt')}</option>
+                <option value={3}>{tr(lang, 'consular_visa')}</option>
+                <option value={4}>{tr(lang, 'residence_permit')}</option>
+                <option value={5}>{tr(lang, 'born_in_turkey')}</option>
+                <option value={7}>{tr(lang, 'conditional_entry')}</option>
+                <option value={8}>{tr(lang, 'work_permit')}</option>
+                <option value={9}>V-157</option>
+                <option value={10}>V-69</option>
+                <option value={11}>V-137 {tr(lang, 'unlimited')}</option>
+                <option value={12}>V-88</option>
+                <option value={13}>V-137 {tr(lang, 'limited')}</option>
+                <option value={14}>{tr(lang, 'residence_permit')} V-157</option>
+                <option value={15}>V-69 Tebliğ</option>
+              </select>
+            </div>
+
+            {visa === 3 && (
+              <div className="field full">
+                <label>{tr(lang, 'consular_days')}</label>
+                <input
+                  type="number"
+                  className="input"
+                  min={1}
+                  value={consularVisaDays}
+                  onChange={(e) => setConsularVisaDays(e.target.value)}
+                />
+              </div>
+            )}
+
+            {usesSpecialVisaDate(visa) && (
+              <div className="field full">
+                <DateInput
+                  label={tr(lang, 'notice_date')}
+                  value={specialVisaDate}
+                  onChange={setSpecialVisaDate}
+                />
+              </div>
+            )}
+
+            <div className="field">
+              <label>{tr(lang, 'passport')}</label>
+              <select
+                className="select"
+                value={passport}
+                onChange={(e) => setPassport(Number(e.target.value))}
+              >
+                <option value={1}>{tr(lang, 'ordinary_passport')}</option>
+                <option value={2}>{tr(lang, 'diplomatic_passport')}</option>
+                <option value={3}>{tr(lang, 'service_passport')}</option>
+                <option value={4}>{tr(lang, 'official_passport')}</option>
+                <option value={5}>{tr(lang, 'stateless')}</option>
+                <option value={6}>{tr(lang, 'seaman')}</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label>{tr(lang, 'country')}</label>
+              {selectableCountries.length > 0 ? (
+                <select
+                  className="select"
+                  value={country || selectableCountries[0]}
+                  onChange={(e) => setCountry(e.target.value)}
+                >
+                  {selectableCountries.map((c) => (
+                    <option key={c} value={c}>
+                      {countryDisplayName(c, lang)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  className="input"
+                  placeholder={tr(lang, 'manual_country')}
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                />
+              )}
+            </div>
+
+            <DateInput
+              label={tr(lang, 'birth_date')}
+              value={birthDate}
+              onChange={handleBirthDateChange}
+            />
+
+            <div className="field">
+              <label>
+                {tr(lang, parsedBirthDate ? 'person_type_auto' : 'person_type')}
+              </label>
+              <select
+                className="select"
+                value={adultType}
+                disabled={parsedBirthDate !== null}
+                onChange={(e) => setAdultType(Number(e.target.value))}
+              >
+                <option value={1}>{tr(lang, 'child')}</option>
+                <option value={2}>{tr(lang, 'adult')}</option>
+              </select>
+            </div>
+
+            <div className="field full">
+              <label>{tr(lang, 'payment_status')}</label>
+              <select
+                className="select"
+                value={
+                  paymentOptions.some((o) => o.value === paymentType)
+                    ? paymentType
+                    : paymentOptions[0]?.value ?? 1
+                }
+                onChange={(e) => setPaymentType(Number(e.target.value))}
+              >
+                {paymentOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {localizePaymentLabel(lang, opt.label)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 18 }}>
+            <button type="button" className="btn btn-primary" onClick={handleCalculate}>
+              <Calculator size={18} />
+              {tr(lang, 'calculate')}
+            </button>
+          </div>
+        </section>
+
+        {error && <div className="error-banner">{error}</div>}
+
+        {result && (
+          <ResultCard
+            lang={lang}
+            result={result}
+            showPrint={isAdmin}
+            onPrint={() => setShowPrint(true)}
+          />
+        )}
+
+        <div className="data-footer">
+          {data.generatedAt
+            ? trValue(lang, 'data_date', data.generatedAt)
+            : tr(lang, 'add_data_hint')}
+        </div>
+      </main>
+
+      {showAccount && (
+        <AccountModal
+          lang={lang}
+          currentUser={currentUser}
+          onUserChanged={setCurrentUser}
+          onClose={() => setShowAccount(false)}
+          onOpenPlans={() => setShowPlans(true)}
+          onNotify={showToast}
+        />
+      )}
+
+      {showPlans && (
+        <PlansModal
+          lang={lang}
+          currentUser={currentUser}
+          onClose={() => setShowPlans(false)}
+          onGoToAccount={() => setShowAccount(true)}
+        />
+      )}
+
+      {showAdminUsers && isAdmin && (
+        <AdminUsersModal
+          lang={lang}
+          onClose={() => setShowAdminUsers(false)}
+          onNotify={showToast}
+          onRefreshCurrentUser={() => setCurrentUser(getCurrentUser())}
+        />
+      )}
+
+      {showSettings && isAdmin && (
+        <SystemSettingsModal
+          lang={lang}
+          data={data}
+          visaFee={visaFee}
+          manualSettings={manualSettings}
+          authoritySettings={authoritySettings}
+          onClose={() => setShowSettings(false)}
+          onNotify={showToast}
+          onSave={(next) => {
+            setData(next.data);
+            saveCustomCezamData(next.data);
+            setVisaFee(next.visaFee);
+            setManualSettings(next.manualSettings);
+            saveManualSettings(next.manualSettings);
+            setAuthoritySettings(next.authoritySettings);
+            savePrintAuthority(next.authoritySettings);
+          }}
+        />
+      )}
+
+      {showPrint && result && (
+        <PrintDialogModal
+          result={result}
+          country={country}
+          entryDate={lastCalculatedRanges.length > 0 ? formatDate(lastCalculatedRanges[0].entry) : '-'}
+          birthDate={birthDate}
+          paymentType={paymentType}
+          isChild={adultType === 1}
+          approver={currentUser?.email ?? ''}
+          authority={authoritySettings}
+          onBirthDateChange={handleBirthDateChange}
+          onClose={() => setShowPrint(false)}
+          onNotify={showToast}
+        />
+      )}
+
+      {toast && <div className="toast-banner">{toast}</div>}
+    </div>
+  );
+}
+
+export default App;

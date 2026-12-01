@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  ADMIN_EMAIL,
   adminUpsertAndAssignPlan,
   consumeCalculationQuota,
   generateActivationCode,
+  listUsersForAdmin,
   loginUser,
+  loginWithGoogleProfile,
   logoutUser,
   redeemActivationCode,
+  registerUser,
 } from '../quotaAuthService';
 
 function createMemoryStorage(): Storage {
@@ -32,7 +36,7 @@ function createMemoryStorage(): Storage {
   };
 }
 
-describe('quotaAuthService', () => {
+describe('quotaAuthService with real accounts and Gmail login', () => {
   beforeEach(() => {
     Object.defineProperty(globalThis, 'localStorage', {
       value: createMemoryStorage(),
@@ -40,15 +44,38 @@ describe('quotaAuthService', () => {
     });
   });
 
-  it('requires login before consuming quota and enforces daily limit for standard user', () => {
-    const unauth = consumeCalculationQuota();
-    expect(unauth.allowed).toBe(false);
+  it('contains zero @test.local accounts and rejects registering @test.local', () => {
+    expect(listUsersForAdmin()).toEqual([]);
+    const bad = registerUser('admin@test.local', 'Sifre1234');
+    expect(bad.ok).toBe(false);
+    const badLogin = loginUser('admin@test.local', '123456');
+    expect(badLogin.ok).toBe(false);
+  });
 
-    const login = loginUser('standard@test.local', '123456');
-    expect(login.ok).toBe(true);
+  it('grants Admin role and unlimited quota when dynnst@gmail.com signs in via Google', () => {
+    const adminUser = loginWithGoogleProfile({
+      email: ADMIN_EMAIL,
+      name: 'Dynnst Admin',
+    });
+    expect(adminUser.role).toBe('admin');
+    expect(adminUser.planCode).toBe('admin');
+    expect(adminUser.dailyLimit).toBe(0);
 
-    const first = consumeCalculationQuota();
-    expect(first.allowed).toBe(true);
+    for (let i = 0; i < 10; i++) {
+      expect(consumeCalculationQuota().allowed).toBe(true);
+    }
+  });
+
+  it('grants Standard (1/day) quota to normal Gmail users and enforces daily limit', () => {
+    const user = loginWithGoogleProfile({
+      email: 'misafir.kullanici@gmail.com',
+      name: 'Misafir Kullanıcı',
+    });
+    expect(user.role).toBe('user');
+    expect(user.planCode).toBe('standard');
+    expect(user.dailyLimit).toBe(1);
+
+    expect(consumeCalculationQuota().allowed).toBe(true);
 
     const second = consumeCalculationQuota();
     expect(second.allowed).toBe(false);
@@ -57,21 +84,13 @@ describe('quotaAuthService', () => {
     }
   });
 
-  it('allows unlimited calculations for admin', () => {
-    loginUser('admin@test.local', '123456');
-    for (let i = 0; i < 10; i++) {
-      expect(consumeCalculationQuota().allowed).toBe(true);
-    }
-  });
-
-  it('generates and redeems signed activation code for cross-device plan assignment', () => {
-    const assigned = adminUpsertAndAssignPlan('personel@ornek.tr', 'silver', 45);
+  it('generates and redeems signed activation code for a real Gmail account across browsers', () => {
+    const assigned = adminUpsertAndAssignPlan('personel@gmail.com', 'silver', 45);
     expect(assigned.ok).toBe(true);
 
-    const token = generateActivationCode('personel@ornek.tr', 'silver', 45);
+    const token = generateActivationCode('personel@gmail.com', 'silver', 45);
     expect(token.startsWith('CEZAM1.')).toBe(true);
 
-    // Simulate brand new device/browser storage
     Object.defineProperty(globalThis, 'localStorage', {
       value: createMemoryStorage(),
       configurable: true,
@@ -81,12 +100,11 @@ describe('quotaAuthService', () => {
     const redeemed = redeemActivationCode(token);
     expect(redeemed.ok).toBe(true);
     if (redeemed.ok) {
-      expect(redeemed.user.email).toBe('personel@ornek.tr');
+      expect(redeemed.user.email).toBe('personel@gmail.com');
       expect(redeemed.user.planCode).toBe('silver');
       expect(redeemed.user.dailyLimit).toBe(3);
     }
 
-    // Tampered code must fail
     const bad = redeemActivationCode(token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A'));
     expect(bad.ok).toBe(false);
   });

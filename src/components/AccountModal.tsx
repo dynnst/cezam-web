@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
-import { KeyRound, LogIn, LogOut, UserPlus, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Info, KeyRound, LogIn, LogOut, ShieldCheck, UserPlus, X } from 'lucide-react';
+import { ADMIN_EMAIL, getGoogleClientId } from '../config/authConfig';
 import { type SupportedLang, tr, trValue } from '../i18n/translations';
 import {
+  loadGoogleIdentityScript,
+  parseAndVerifyGoogleIdToken,
+} from '../services/googleAuthService';
+import {
   loginUser,
+  loginWithGoogleProfile,
   logoutUser,
   redeemActivationCode,
   registerUser,
@@ -31,12 +37,66 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [password, setPassword] = useState('');
   const [activationCode, setActivationCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [googleStatus, setGoogleStatus] = useState<'idle' | 'ready' | 'unconfigured' | 'error'>(
+    'idle'
+  );
+  const googleBtnRef = useRef<HTMLDivElement>(null);
 
+  const clientId = getGoogleClientId();
   const isAdmin = currentUser?.role === 'admin' || currentUser?.planCode === 'admin';
   const remaining =
     currentUser && currentUser.dailyLimit > 0
       ? Math.max(0, currentUser.dailyLimit - currentUser.usedToday)
       : 0;
+
+  useEffect(() => {
+    if (currentUser) return;
+    if (!clientId) {
+      setGoogleStatus('unconfigured');
+      return;
+    }
+
+    let cancelled = false;
+    loadGoogleIdentityScript()
+      .then(() => {
+        if (cancelled || !googleBtnRef.current || !window.google?.accounts?.id) return;
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (resp) => {
+            try {
+              if (!resp.credential) {
+                setError('Google kimlik doğrulaması tamamlanamadı.');
+                return;
+              }
+              const profile = parseAndVerifyGoogleIdToken(resp.credential, clientId);
+              const signedIn = loginWithGoogleProfile(profile);
+              onUserChanged(signedIn);
+              onNotify(trValue(lang, 'msg_login_success', `${signedIn.email} (${signedIn.planName})`));
+              onClose();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Google girişi başarısız.');
+            }
+          },
+        });
+        googleBtnRef.current.innerHTML = '';
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          theme: 'outline',
+          size: 'large',
+          text: 'signin_with',
+          shape: 'rectangular',
+          width: 340,
+          locale: lang,
+        });
+        setGoogleStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setGoogleStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId, currentUser, lang, onClose, onNotify, onUserChanged]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,6 +157,22 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         <div className="modal-body">
           {currentUser ? (
             <div>
+              {currentUser.picture && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+                  <img
+                    src={currentUser.picture}
+                    alt={currentUser.name || currentUser.email}
+                    style={{ width: 46, height: 46, borderRadius: '50%', border: '1px solid #dce4f0' }}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: 15 }}>
+                      {currentUser.name || currentUser.email}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: '#5a697d' }}>{currentUser.email}</div>
+                  </div>
+                </div>
+              )}
+
               <div className="result-row">
                 <span className="result-label">{tr(lang, 'signed_in')}</span>
                 <span className="result-value">{currentUser.email}</span>
@@ -168,6 +244,53 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
           ) : (
             <div>
+              {/* GOOGLE (GMAIL) ILE GIRIS ALANI */}
+              <div
+                style={{
+                  background: '#f8fafc',
+                  border: '1px solid #dce4f0',
+                  borderRadius: 12,
+                  padding: 12,
+                  marginBottom: 14,
+                  textAlign: 'center',
+                }}
+              >
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>
+                  Gmail / Google Hesabı ile Hızlı Giriş
+                </div>
+                {clientId ? (
+                  <>
+                    <div
+                      ref={googleBtnRef}
+                      style={{ display: 'flex', justifyContent: 'center', minHeight: 40 }}
+                    />
+                    {googleStatus === 'error' && (
+                      <div style={{ fontSize: 12, color: '#dc2626', marginTop: 6 }}>
+                        Google giriş servisi yüklenemedi. E-posta/Şifre ile giriş yapabilirsiniz.
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: '#475569',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 8,
+                      textAlign: 'left',
+                    }}
+                  >
+                    <Info size={16} style={{ flexShrink: 0, marginTop: 2, color: '#0a7cff' }} />
+                    <span>
+                      Gmail ile tek tık giriş için <strong>Google OAuth Client ID</strong> tanımlanması gerekir.
+                      İlk açılışta Admin (<code>{ADMIN_EMAIL}</code>) olarak <strong>Kayıt Ol</strong> sekmesinden
+                      veya GitHub Variables üzerinden Client ID ekleyebilirsiniz.
+                    </span>
+                  </div>
+                )}
+              </div>
+
               <div className="tabs">
                 <button
                   type="button"
@@ -225,7 +348,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       className="input"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="ornek@test.local"
+                      placeholder="adiniz@gmail.com"
                     />
                   </div>
                   <div className="field">
@@ -235,32 +358,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       className="input"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••"
+                      placeholder="En az 6 karakter"
                     />
                   </div>
                   <button type="submit" className="btn btn-primary">
-                    {mode === 'login' ? tr(lang, 'login') : 'Hesap Oluştur (Standart 1/gün)'}
+                    {mode === 'login' ? tr(lang, 'login') : 'Hesap Oluştur'}
                   </button>
 
-                  <div style={{ fontSize: 12, color: '#5a697d', marginTop: 6 }}>
-                    <div><strong>Hazır test hesapları</strong> (şifre: <code>123456</code>):</div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-                      {['admin@test.local', 'standard@test.local', 'gumus@test.local', 'altin@test.local'].map((demo) => (
-                        <button
-                          key={demo}
-                          type="button"
-                          className="btn btn-secondary"
-                          style={{ padding: '4px 8px', fontSize: 11.5 }}
-                          onClick={() => {
-                            setEmail(demo);
-                            setPassword('123456');
-                          }}
-                        >
-                          {demo}
-                        </button>
-                      ))}
+                  {mode === 'register' && (
+                    <div style={{ fontSize: 12, color: '#5a697d', display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <ShieldCheck size={14} style={{ color: '#0a7cff', flexShrink: 0 }} />
+                      <span>
+                        <code>{ADMIN_EMAIL}</code> adresi sistem yöneticisi (Admin) olarak tanımlıdır.
+                      </span>
                     </div>
-                  </div>
+                  )}
                 </form>
               )}
             </div>

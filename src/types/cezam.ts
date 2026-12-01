@@ -139,6 +139,9 @@ export interface PlanDefinition {
 
 export interface LocalUserRecord {
   email: string;
+  name?: string;
+  picture?: string;
+  authProvider?: 'google' | 'password' | 'activation';
   password: string;
   role: 'admin' | 'user';
   planCode: PlanCode;

@@ -99,7 +99,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             onClick={onOpenAccount}
             title={tr(lang, 'account')}
           >
-            {currentUser ? <UserCheck size={16} /> : <UserCircle size={16} />}
+            {currentUser?.picture ? (
+              <img
+                src={currentUser.picture}
+                alt={currentUser.email}
+                style={{ width: 18, height: 18, borderRadius: '50%' }}
+              />
+            ) : currentUser ? (
+              <UserCheck size={16} />
+            ) : (
+              <UserCircle size={16} />
+            )}
           </button>
 
           <button

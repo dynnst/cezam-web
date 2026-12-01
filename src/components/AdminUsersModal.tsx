@@ -23,7 +23,7 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
 }) => {
   const [users, setUsers] = useState<LocalUserRecord[]>(() => listUsersForAdmin());
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('123456');
+  const [password, setPassword] = useState('');
   const [planCode, setPlanCode] = useState<PlanCode>('standard');
   const [days, setDays] = useState('30');
   const [generatedToken, setGeneratedToken] = useState('');
@@ -70,21 +70,22 @@ export const AdminUsersModal: React.FC<AdminUsersModalProps> = ({
         <div className="modal-body">
           <form onSubmit={handleAssign} className="form-grid" style={{ marginBottom: 18 }}>
             <div className="field">
-              <label>Kullanıcı E-postası</label>
+              <label>Kullanıcı E-postası (Gmail)</label>
               <input
                 type="email"
                 className="input"
-                placeholder="personel@kurum.local"
+                placeholder="kullanici@gmail.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
 
             <div className="field">
-              <label>Şifre (yeni kullanıcı için)</label>
+              <label>Şifre (opsiyonel, en az 6 karakter)</label>
               <input
                 type="text"
                 className="input"
+                placeholder="Boş bırakılırsa Gmail / Kod ile girer"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />

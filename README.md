@@ -5,12 +5,16 @@ Bu proje, mobil CEZAM hesaplayıcısının (`mobile/cezam_calculator`) **React +
 ## Özellikler
 - **%100 Sunucusuz & Veritabanısız:** Tüm ülke/vize kuralları, döviz kurları, defter/TGVH tutarları ve tahdit kodları `public/data/cezam_data.json` dosyasından okunur.
 - **2026 Güncel Parametreler:** `V-137` idari para cezası (`20.605 TL`), `F Grubu` 9. gün katsayısı (`467,60 TL`), `G Grubu` Kabahatler m.32 tabanı (`1.854 TL`) ve güncel `A–G` ülke grupları.
-- **Kotalı Kullanım & Admin Tanımlama:**
+- **Gerçek Hesaplar & Gmail (Google) ile Giriş:**
+  - Tüm test hesapları kaldırılmıştır.
+  - **Admin hesabı:** `dynnst@gmail.com` (Google ile girişte otomatik Sınırsız Admin yetkisi alır).
   - Paketler: `Standart (1/gün)`, `Gümüş (3/gün)`, `Altın (5/gün)`, `Admin (Sınırsız)`.
-  - Admin giriş yaptığında **Kullanıcı Yönetimi** ekranından kullanıcı ekleyebilir, paket/süre atayabilir ve başka cihazlarda kullanılmak üzere imzalı **Aktivasyon Kodu (`CEZAM1...`)** üretebilir.
-  - Hazır demo hesapları (şifre `123456`): `admin@test.local`, `standard@test.local`, `gumus@test.local`, `altin@test.local`.
+  - Admin **Kullanıcı Yönetimi** ekranından kullanıcı tanımlayabilir ve imzalı **Aktivasyon Kodu (`CEZAM1...`)** üretebilir.
+- **Google (Gmail) Giriş Kurulumu:**
+  1. Google Cloud Console'dan **OAuth 2.0 Web Client ID** oluşturun (`Authorized JavaScript origins`: `https://dynnst.github.io` ve `http://localhost:5173`).
+  2. GitHub repo → **Settings → Secrets and variables → Actions → Variables** altına `VITE_GOOGLE_CLIENT_ID` olarak ekleyin (veya `src/config/authConfig.ts` içine yazın).
 - **5 Dil Desteği:** Türkçe, English, Русский, فارسی (RTL), العربية (RTL).
-- **Resmi A4 Tutanak / PDF Çıktısı:** Admin kullanıcıları hesaplama sonucunda A4 formatında Türkçe/İngilizce işlem ve tebliğ formlarını yazdırabilir veya PDF olarak kaydedebilir.
+- **Resmi A4 Tutanak / PDF Çıktısı:** Sadece Admin kullanıcıları hesaplama sonucunda A4 formatında Türkçe/İngilizce işlem ve tebliğ formlarını yazdırabilir veya PDF olarak kaydedebilir.
 
 ## Yerel Çalıştırma ve Test
 ```bash

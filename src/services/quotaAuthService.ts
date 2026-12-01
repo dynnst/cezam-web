@@ -1,8 +1,10 @@
+import { ADMIN_EMAIL, isAdminEmail } from '../config/authConfig';
 import { todayIsoDate } from '../engine/dateUtils';
 import type { LocalUserRecord, PlanCode, PlanDefinition } from '../types/cezam';
+import type { GoogleUserProfile } from './googleAuthService';
 
-const USERS_KEY = 'cezam_web_users_v1';
-const SESSION_KEY = 'cezam_web_session_email_v1';
+const USERS_KEY = 'cezam_web_users_v2';
+const SESSION_KEY = 'cezam_web_session_email_v2';
 const SIGNATURE_SALT = 'CEZAM-WEB-OFFLINE-2026';
 
 export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
@@ -42,72 +44,31 @@ function defaultExpiryIso(days = 365): string {
   return dt.toISOString();
 }
 
-function getDefaultUsers(): LocalUserRecord[] {
-  const today = todayIsoDate();
-  const exp = defaultExpiryIso(365);
-  return [
-    {
-      email: 'admin@test.local',
-      password: '123456',
-      role: 'admin',
-      planCode: 'admin',
-      planName: 'Admin',
-      dailyLimit: 0,
-      subscriptionExpiresAtIso: exp,
-      usedToday: 0,
-      lastUsageDate: today,
-    },
-    {
-      email: 'standard@test.local',
-      password: '123456',
-      role: 'user',
-      planCode: 'standard',
-      planName: 'Standart',
-      dailyLimit: 1,
-      subscriptionExpiresAtIso: exp,
-      usedToday: 0,
-      lastUsageDate: today,
-    },
-    {
-      email: 'gumus@test.local',
-      password: '123456',
-      role: 'user',
-      planCode: 'silver',
-      planName: 'Gümüş',
-      dailyLimit: 3,
-      subscriptionExpiresAtIso: exp,
-      usedToday: 0,
-      lastUsageDate: today,
-    },
-    {
-      email: 'altin@test.local',
-      password: '123456',
-      role: 'user',
-      planCode: 'gold',
-      planName: 'Altın',
-      dailyLimit: 5,
-      subscriptionExpiresAtIso: exp,
-      usedToday: 0,
-      lastUsageDate: today,
-    },
-  ];
+function purgeLegacyTestStorage(): void {
+  try {
+    localStorage.removeItem('cezam_web_users_v1');
+    localStorage.removeItem('cezam_web_session_email_v1');
+  } catch {
+    // ignore
+  }
 }
 
 function loadAllUsers(): LocalUserRecord[] {
+  purgeLegacyTestStorage();
   try {
     const raw = localStorage.getItem(USERS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as LocalUserRecord[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return normalizeDailyReset(parsed);
+      if (Array.isArray(parsed)) {
+        return normalizeDailyReset(
+          parsed.filter((u) => !u.email.toLowerCase().endsWith('@test.local'))
+        );
       }
     }
   } catch {
     // fallback
   }
-  const defaults = getDefaultUsers();
-  localStorage.setItem(USERS_KEY, JSON.stringify(defaults));
-  return defaults;
+  return [];
 }
 
 function saveAllUsers(users: LocalUserRecord[]): void {
@@ -139,6 +100,49 @@ export function listUsersForAdmin(): LocalUserRecord[] {
   return loadAllUsers();
 }
 
+export function loginWithGoogleProfile(profile: GoogleUserProfile): LocalUserRecord {
+  const cleanEmail = profile.email.trim().toLowerCase();
+  const isAdmin = isAdminEmail(cleanEmail);
+  const users = loadAllUsers();
+  const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
+
+  let resolvedUser: LocalUserRecord;
+  if (existing) {
+    resolvedUser = {
+      ...existing,
+      name: profile.name || existing.name,
+      picture: profile.picture || existing.picture,
+      authProvider: 'google',
+      role: isAdmin ? 'admin' : existing.role,
+      planCode: isAdmin ? 'admin' : existing.planCode,
+      planName: isAdmin ? 'Admin' : existing.planName,
+      dailyLimit: isAdmin ? 0 : existing.dailyLimit,
+    };
+  } else {
+    resolvedUser = {
+      email: cleanEmail,
+      name: profile.name,
+      picture: profile.picture,
+      authProvider: 'google',
+      password: '',
+      role: isAdmin ? 'admin' : 'user',
+      planCode: isAdmin ? 'admin' : 'standard',
+      planName: isAdmin ? 'Admin' : 'Standart',
+      dailyLimit: isAdmin ? 0 : PLAN_CATALOG.standard.dailyLimit,
+      subscriptionExpiresAtIso: defaultExpiryIso(365),
+      usedToday: 0,
+      lastUsageDate: todayIsoDate(),
+    };
+  }
+
+  const next = existing
+    ? users.map((u) => (u.email.toLowerCase() === cleanEmail ? resolvedUser : u))
+    : [...users, resolvedUser];
+  saveAllUsers(next);
+  localStorage.setItem(SESSION_KEY, resolvedUser.email);
+  return resolvedUser;
+}
+
 export function loginUser(
   email: string,
   password: string
@@ -150,7 +154,16 @@ export function loginUser(
 
   const users = loadAllUsers();
   const matched = users.find((u) => u.email.toLowerCase() === cleanEmail);
-  if (!matched || matched.password !== password) {
+  if (!matched) {
+    return { ok: false, error: 'Hesap bulunamadı. Lütfen Gmail ile giriş yapın veya kayıt olun.' };
+  }
+  if (!matched.password) {
+    return {
+      ok: false,
+      error: 'Bu hesap Gmail / Aktivasyon Kodu ile oluşturulmuştur. Lütfen Google ile giriş yapın.',
+    };
+  }
+  if (matched.password !== password) {
     return { ok: false, error: 'E-posta veya şifre hatalı.' };
   }
 
@@ -167,6 +180,9 @@ export function registerUser(
   if (!cleanEmail || !cleanEmail.includes('@')) {
     return { ok: false, error: 'Geçerli bir e-posta adresi giriniz.' };
   }
+  if (cleanEmail.endsWith('@test.local')) {
+    return { ok: false, error: 'Test e-posta adresleri kullanılamaz. Gerçek e-posta giriniz.' };
+  }
   if (password.length < 6) {
     return { ok: false, error: 'Şifre en az 6 karakter olmalıdır.' };
   }
@@ -176,15 +192,19 @@ export function registerUser(
     return { ok: false, error: 'Bu e-posta zaten kayıtlı.' };
   }
 
-  const def = PLAN_CATALOG[planCode] ?? PLAN_CATALOG.standard;
+  const isAdmin = isAdminEmail(cleanEmail);
+  const resolvedCode: PlanCode = isAdmin ? 'admin' : planCode === 'admin' ? 'standard' : planCode;
+  const def = PLAN_CATALOG[resolvedCode] ?? PLAN_CATALOG.standard;
+
   const newUser: LocalUserRecord = {
     email: cleanEmail,
+    authProvider: 'password',
     password,
-    role: 'user',
+    role: isAdmin ? 'admin' : 'user',
     planCode: def.code,
     planName: planNameTurkish(def.code),
     dailyLimit: def.dailyLimit,
-    subscriptionExpiresAtIso: defaultExpiryIso(30),
+    subscriptionExpiresAtIso: defaultExpiryIso(isAdmin ? 3650 : 30),
     usedToday: 0,
     lastUsageDate: todayIsoDate(),
   };
@@ -196,6 +216,11 @@ export function registerUser(
 
 export function logoutUser(): void {
   localStorage.removeItem(SESSION_KEY);
+  try {
+    window.google?.accounts?.id?.disableAutoSelect?.();
+  } catch {
+    // ignore
+  }
 }
 
 export function consumeCalculationQuota():
@@ -206,7 +231,7 @@ export function consumeCalculationQuota():
     return { allowed: false, reasonKey: 'msg_login_required' };
   }
 
-  if (user.role === 'admin' || user.planCode === 'admin') {
+  if (user.role === 'admin' || user.planCode === 'admin' || isAdminEmail(user.email)) {
     return { allowed: true, user };
   }
 
@@ -245,17 +270,23 @@ export function adminUpsertAndAssignPlan(
   if (!cleanEmail || !cleanEmail.includes('@')) {
     return { ok: false, error: 'Geçerli bir kullanıcı e-postası giriniz.' };
   }
+  if (cleanEmail.endsWith('@test.local')) {
+    return { ok: false, error: 'Test hesapları kaldırılmıştır. Gerçek e-posta giriniz.' };
+  }
 
   const validDays = Math.max(1, Math.trunc(days || 30));
-  const def = PLAN_CATALOG[planCode] ?? PLAN_CATALOG.standard;
+  const resolvedPlan: PlanCode = isAdminEmail(cleanEmail) ? 'admin' : planCode;
+  const def = PLAN_CATALOG[resolvedPlan] ?? PLAN_CATALOG.standard;
   const users = loadAllUsers();
   const existing = users.find((u) => u.email.toLowerCase() === cleanEmail);
+
+  const cleanPwd = password && password.trim().length >= 6 ? password.trim() : '';
 
   if (existing) {
     const updatedUser: LocalUserRecord = {
       ...existing,
-      password: password && password.length >= 6 ? password : existing.password,
-      role: planCode === 'admin' ? 'admin' : 'user',
+      password: cleanPwd || existing.password,
+      role: resolvedPlan === 'admin' ? 'admin' : 'user',
       planCode: def.code,
       planName: planNameTurkish(def.code),
       dailyLimit: def.dailyLimit,
@@ -263,17 +294,16 @@ export function adminUpsertAndAssignPlan(
       usedToday: 0,
       lastUsageDate: todayIsoDate(),
     };
-    const next = users.map((u) =>
-      u.email.toLowerCase() === cleanEmail ? updatedUser : u
-    );
+    const next = users.map((u) => (u.email.toLowerCase() === cleanEmail ? updatedUser : u));
     saveAllUsers(next);
     return { ok: true, user: updatedUser };
   }
 
   const createdUser: LocalUserRecord = {
     email: cleanEmail,
-    password: password && password.length >= 6 ? password : '123456',
-    role: planCode === 'admin' ? 'admin' : 'user',
+    authProvider: cleanPwd ? 'password' : 'activation',
+    password: cleanPwd,
+    role: resolvedPlan === 'admin' ? 'admin' : 'user',
     planCode: def.code,
     planName: planNameTurkish(def.code),
     dailyLimit: def.dailyLimit,
@@ -329,14 +359,10 @@ function fromBase64Url(b64: string): string {
   return new TextDecoder().decode(bytes);
 }
 
-/**
- * Sunucusuz ortamda Admin'in baska bir cihazdaki kullaniciya paket/kota tanimlamasi icin
- * imzali aktivasyon anahtari uretir.
- */
 export function generateActivationCode(email: string, planCode: PlanCode, days: number): string {
   const payloadObj = {
     e: email.trim().toLowerCase(),
-    p: planCode,
+    p: isAdminEmail(email) ? 'admin' : planCode,
     exp: defaultExpiryIso(Math.max(1, Math.trunc(days || 30))).slice(0, 10),
   };
   const encoded = toBase64Url(JSON.stringify(payloadObj));
@@ -365,7 +391,8 @@ export function redeemActivationCode(
       exp?: string;
     };
     const email = (parsed.e ?? '').trim().toLowerCase();
-    const planCode = parsed.p ?? 'standard';
+    const requestedPlan = parsed.p ?? 'standard';
+    const planCode: PlanCode = isAdminEmail(email) ? 'admin' : requestedPlan;
     const expIso = parsed.exp ? `${parsed.exp}T23:59:59.000Z` : defaultExpiryIso(30);
     if (!email || !PLAN_CATALOG[planCode]) {
       return { ok: false, error: 'Aktivasyon kodu içeriği geçersiz.' };
@@ -376,7 +403,10 @@ export function redeemActivationCode(
     const def = PLAN_CATALOG[planCode];
     const targetUser: LocalUserRecord = {
       email,
-      password: existing?.password ?? '123456',
+      name: existing?.name,
+      picture: existing?.picture,
+      authProvider: existing?.authProvider ?? 'activation',
+      password: existing?.password ?? '',
       role: planCode === 'admin' ? 'admin' : 'user',
       planCode: def.code,
       planName: planNameTurkish(def.code),
@@ -396,3 +426,5 @@ export function redeemActivationCode(
     return { ok: false, error: 'Aktivasyon kodu okunamadı.' };
   }
 }
+
+export { ADMIN_EMAIL };

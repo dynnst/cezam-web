@@ -39,6 +39,8 @@ jobs:
         run: npm test
 
       - name: Build production bundle
+        env:
+          VITE_FIREBASE_APPCHECK_SITE_KEY: ${{ secrets.VITE_FIREBASE_APPCHECK_SITE_KEY }}
         run: npm run build
 
       - name: Setup Pages

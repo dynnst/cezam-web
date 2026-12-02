@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Calculator, Plus, Trash2, Zap } from 'lucide-react';
 import { AccountModal } from './components/AccountModal';
 import { AdminUsersModal } from './components/AdminUsersModal';
+import { AiAssistantCard } from './components/AiAssistantCard';
 import { CountrySelect } from './components/CountrySelect';
 import { DateInput } from './components/DateInput';
 import { HeaderBar } from './components/HeaderBar';
@@ -44,6 +45,7 @@ import {
   consumeFirestoreQuota,
   subscribeFirebaseUser,
 } from './services/firebaseAuthService';
+import type { AiFormPrefill, AiScenarioComputation } from './services/aiAssistantService';
 import {
   fetchLiveTcmbXml,
   fetchTcmbBanknoteSelling,
@@ -266,6 +268,38 @@ export function App() {
     return translated === rawErr ? rawErr : translated;
   };
 
+  const handleApplyAiPrefill = (
+    prefill: AiFormPrefill,
+    computation: AiScenarioComputation
+  ) => {
+    setError(null);
+    setEntryExitRows(
+      prefill.entryExitRows.map((pair) => ({
+        id: makeRowId(),
+        entry: pair.entry,
+        exit: pair.exit,
+      }))
+    );
+    setCountry(prefill.country);
+    setVisa(prefill.visa);
+    setConsularVisaDays(prefill.consularVisaDays);
+    setSpecialVisaDate(prefill.specialVisaDate);
+    setPassport(prefill.passport);
+    setCalculateType(prefill.calculateType);
+    setAdultType(prefill.adultType);
+    setPaymentType(prefill.paymentType);
+    setResult(computation.primaryResult);
+    setLastCalculatedRanges(
+      prefill.entryExitRows
+        .map((pair) => {
+          const entry = parseDate(pair.entry);
+          const exit = parseDate(pair.exit);
+          return entry && exit ? { entry, exit } : null;
+        })
+        .filter((item): item is DateRange => item !== null)
+    );
+  };
+
   const handleCalculate = async () => {
     if (calculating) return;
     setError(null);
@@ -417,6 +451,20 @@ export function App() {
       />
 
       <main className="main-container">
+        <AiAssistantCard
+          lang={lang}
+          data={data}
+          dataReady={dataReady}
+          manualSettings={manualSettings}
+          visaFee={visaFee}
+          currentUser={currentUser}
+          isAdmin={isAdmin}
+          onUserUpdated={setCurrentUser}
+          onApplyPrefill={handleApplyAiPrefill}
+          onOpenAccount={() => setShowAccount(true)}
+          onOpenPlans={() => setShowPlans(true)}
+        />
+
         <section className="card">
           <div className="section-title">
             <span>{tr(lang, 'date_and_type')}</span>

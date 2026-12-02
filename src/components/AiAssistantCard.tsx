@@ -3,14 +3,20 @@ import {
   ArrowDownToLine,
   ArrowUpRight,
   Bot,
+  CalendarCheck,
   CalendarClock,
   ChevronDown,
   ChevronUp,
+  Clock,
   FileCheck2,
+  Info,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Trash2,
   User,
+  Wallet,
 } from 'lucide-react';
 import { getCountryMeta } from '../engine/countryHelpers';
 import { formatDate } from '../engine/dateUtils';
@@ -52,14 +58,25 @@ interface AiAssistantCardProps {
   onOpenPlans: () => void;
 }
 
-function renderInlineBold(line: string): React.ReactNode[] {
-  const parts = line.split(/(\*\*[^*]+\*\*)/g);
+function renderInlineFormatting(line: string): React.ReactNode[] {
+  const parts = line.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return <strong key={idx}>{part.slice(2, -2)}</strong>;
     }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
+    }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
   });
+}
+
+function isDisclaimerNote(line: string): string | null {
+  const cleaned = line.replace(/^\*+|\*+$/g, '').trim();
+  if (/^(not|note|bilgi notu|примечание|توجه|ملاحظة)\s*:/i.test(cleaned)) {
+    return cleaned;
+  }
+  return null;
 }
 
 function renderFormattedText(text: string): React.ReactNode {
@@ -72,7 +89,7 @@ function renderFormattedText(text: string): React.ReactNode {
     blocks.push(
       <ul key={`${keyPrefix}-list`} className="ai-md-list">
         {listItems.map((item, idx) => (
-          <li key={idx}>{renderInlineBold(item)}</li>
+          <li key={idx}>{renderInlineFormatting(item)}</li>
         ))}
       </ul>
     );
@@ -91,9 +108,19 @@ function renderFormattedText(text: string): React.ReactNode {
       return;
     }
     flushList(`p-${idx}`);
+    const noteText = isDisclaimerNote(trimmed);
+    if (noteText) {
+      blocks.push(
+        <div key={`n-${idx}`} className="ai-note-callout">
+          <Info size={14} className="ai-note-icon" />
+          <span>{renderInlineFormatting(noteText)}</span>
+        </div>
+      );
+      return;
+    }
     blocks.push(
       <p key={`p-${idx}`} className="ai-md-paragraph">
-        {renderInlineBold(trimmed)}
+        {renderInlineFormatting(trimmed)}
       </p>
     );
   });
@@ -359,13 +386,19 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
                         </div>
                         <div className="ai-kpi-grid">
                           <div className="ai-kpi-box primary">
-                            <span className="ai-kpi-label">{tr(lang, 'total_try')}</span>
+                            <span className="ai-kpi-label">
+                              <Wallet size={12} />
+                              {tr(lang, 'total_try')}
+                            </span>
                             <strong className="ai-kpi-value">
                               {comp.primaryResult.total.toFixed(2)} TRY
                             </strong>
                           </div>
                           <div className="ai-kpi-box">
-                            <span className="ai-kpi-label">{tr(lang, 'total_violation')}</span>
+                            <span className="ai-kpi-label">
+                              <Clock size={12} />
+                              {tr(lang, 'total_violation')}
+                            </span>
                             <strong className="ai-kpi-value">
                               {trValue(lang, 'day_short', comp.primaryResult.violationDays)}
                             </strong>
@@ -373,38 +406,88 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
                           <div
                             className={`ai-kpi-box ${comp.primaryResult.hasEntryBan ? 'danger' : 'safe'}`}
                           >
-                            <span className="ai-kpi-label">{tr(lang, 'entry_ban')}</span>
+                            <span className="ai-kpi-label">
+                              {comp.primaryResult.hasEntryBan ? (
+                                <ShieldAlert size={12} />
+                              ) : (
+                                <ShieldCheck size={12} />
+                              )}
+                              {tr(lang, 'entry_ban')}
+                            </span>
                             <strong className="ai-kpi-value">{primaryBanText}</strong>
                           </div>
                           <div className="ai-kpi-box">
-                            <span className="ai-kpi-label">{tr(lang, 'earliest_reentry')}</span>
+                            <span className="ai-kpi-label">
+                              <CalendarCheck size={12} />
+                              {tr(lang, 'earliest_reentry')}
+                            </span>
                             <strong className="ai-kpi-value">
                               {formatDate(comp.primaryResult.earliestReEntryDate)}
                             </strong>
                           </div>
                         </div>
 
+                        {isAdmin && (
+                          <div className="ai-admin-breakdown">
+                            <span className="ai-fee-chip">
+                              {tr(lang, 'penalty_fee_try')}:{' '}
+                              <strong>{comp.primaryResult.penaltyTry.toFixed(2)} TRY</strong>
+                            </span>
+                            <span className="ai-fee-chip">
+                              {tr(lang, 'visa_fee_try')}:{' '}
+                              <strong>{comp.primaryResult.visaFee.toFixed(2)} TRY</strong>
+                            </span>
+                            <span className="ai-fee-chip">
+                              {tr(lang, 'document_fee_try')}:{' '}
+                              <strong>{comp.primaryResult.defter.toFixed(2)} TRY</strong>
+                            </span>
+                            {comp.primaryResult.administrativeFine > 0 && (
+                              <span className="ai-fee-chip">
+                                {tr(lang, 'administrative_try')}:{' '}
+                                <strong>{comp.primaryResult.administrativeFine.toFixed(2)} TRY</strong>
+                              </span>
+                            )}
+                          </div>
+                        )}
+
                         {comp.comparisonResult && comp.comparisonPaymentType !== null && (
-                          <div className="ai-compare-strip">
-                            <span className="ai-compare-badge">
-                              {tr(
-                                lang,
-                                isPaidPaymentType(comp.comparisonPaymentType) ? 'paid' : 'unpaid'
-                              )}
-                            </span>
-                            <span>
-                              {tr(lang, 'entry_ban')}:{' '}
-                              <strong>
-                                {comp.comparisonResult.hasEntryBan
-                                  ? `${comp.comparisonResult.tahditCode} (${trValue(lang, 'day_short', comp.comparisonResult.tahditPenaltyDays)})`
-                                  : tr(lang, 'not_applied')}
-                              </strong>
-                            </span>
-                            <span>•</span>
-                            <span>
-                              {tr(lang, 'earliest_reentry')}:{' '}
-                              <strong>{formatDate(comp.comparisonResult.earliestReEntryDate)}</strong>
-                            </span>
+                          <div className="ai-compare-grid">
+                            <div className="ai-compare-card">
+                              <span className="ai-compare-badge paid-badge">
+                                {tr(
+                                  lang,
+                                  isPaidPaymentType(comp.primaryPaymentType) ? 'paid' : 'unpaid'
+                                )}
+                              </span>
+                              <div className="ai-compare-row">
+                                <span>{tr(lang, 'entry_ban')}</span>
+                                <strong>{primaryBanText}</strong>
+                              </div>
+                              <div className="ai-compare-row">
+                                <span>{tr(lang, 'earliest_reentry')}</span>
+                                <strong>{formatDate(comp.primaryResult.earliestReEntryDate)}</strong>
+                              </div>
+                            </div>
+                            <div className="ai-compare-card">
+                              <span className="ai-compare-badge unpaid-badge">
+                                {tr(
+                                  lang,
+                                  isPaidPaymentType(comp.comparisonPaymentType) ? 'paid' : 'unpaid'
+                                )}
+                              </span>
+                              <div className="ai-compare-row">
+                                <span>{tr(lang, 'entry_ban')}</span>
+                                <strong>
+                                  {comp.comparisonResult.hasEntryBan
+                                    ? `${comp.comparisonResult.tahditCode} • ${trValue(lang, 'day_short', comp.comparisonResult.tahditPenaltyDays)}`
+                                    : tr(lang, 'not_applied')}
+                                </strong>
+                              </div>
+                              <div className="ai-compare-row">
+                                <span>{tr(lang, 'earliest_reentry')}</span>
+                                <strong>{formatDate(comp.comparisonResult.earliestReEntryDate)}</strong>
+                              </div>
+                            </div>
                           </div>
                         )}
                       </div>

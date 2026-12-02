@@ -1291,6 +1291,9 @@ body {
 }
 
 .ai-kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 10.5px;
   font-weight: 700;
   color: var(--muted);
@@ -1302,27 +1305,102 @@ body {
   color: var(--text);
 }
 
-.ai-compare-strip {
+.ai-admin-breakdown {
   margin-top: 8px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: #ffffff;
-  border: 1px dashed #cbd5e1;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 6px;
+}
+
+.ai-fee-chip {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ai-fee-chip strong {
+  color: var(--text);
+}
+
+.ai-compare-grid {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .ai-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ai-compare-card {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ai-compare-badge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: var(--text);
+  font-weight: 800;
+  font-size: 10.5px;
+}
+
+.ai-compare-badge.paid-badge {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.ai-compare-badge.unpaid-badge {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.ai-compare-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 12px;
   color: var(--muted);
 }
 
-.ai-compare-badge {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: #f1f5f9;
+.ai-compare-row strong {
   color: var(--text);
   font-weight: 700;
-  font-size: 11px;
+}
+
+.ai-note-callout {
+  margin-top: 4px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-inline-start: 3px solid #94a3b8;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.ai-note-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #64748b;
 }
 
 .ai-msg-text {

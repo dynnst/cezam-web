@@ -1,13 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
+  ArrowUpRight,
   Bot,
+  CalendarClock,
   ChevronDown,
   ChevronUp,
+  FileCheck2,
   Send,
   Sparkles,
   Trash2,
+  User,
 } from 'lucide-react';
+import { getCountryMeta } from '../engine/countryHelpers';
+import { formatDate } from '../engine/dateUtils';
+import { isPaidPaymentType } from '../engine/penaltyCalculator';
 import { type SupportedLang, tr, trValue } from '../i18n/translations';
 import {
   askCezamAiAssistant,
@@ -20,6 +27,7 @@ import type {
   LocalUserRecord,
   ManualCalculationSettings,
 } from '../types/cezam';
+import { FlagIcon } from './FlagIcon';
 
 interface ChatMessageItem {
   id: string;
@@ -44,6 +52,56 @@ interface AiAssistantCardProps {
   onOpenPlans: () => void;
 }
 
+function renderInlineBold(line: string): React.ReactNode[] {
+  const parts = line.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function renderFormattedText(text: string): React.ReactNode {
+  const lines = text.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let listItems: string[] = [];
+
+  const flushList = (keyPrefix: string) => {
+    if (listItems.length === 0) return;
+    blocks.push(
+      <ul key={`${keyPrefix}-list`} className="ai-md-list">
+        {listItems.map((item, idx) => (
+          <li key={idx}>{renderInlineBold(item)}</li>
+        ))}
+      </ul>
+    );
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      flushList(`b-${idx}`);
+      return;
+    }
+    const bulletMatch = trimmed.match(/^[-*•]\s+(.*)$/);
+    if (bulletMatch) {
+      listItems.push(bulletMatch[1]);
+      return;
+    }
+    flushList(`p-${idx}`);
+    blocks.push(
+      <p key={`p-${idx}`} className="ai-md-paragraph">
+        {renderInlineBold(trimmed)}
+      </p>
+    );
+  });
+
+  flushList('end');
+  return <div className="ai-msg-formatted">{blocks}</div>;
+}
+
 export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
   lang,
   data,
@@ -61,6 +119,13 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const threadRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (threadRef.current) {
+      threadRef.current.scrollTop = threadRef.current.scrollHeight;
+    }
+  }, [messages, loading]);
 
   const remaining =
     currentUser && currentUser.dailyLimit > 0
@@ -157,13 +222,19 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
 
   return (
     <section className="card ai-card">
-      <div className="ai-header">
+      <div className="ai-hero-header">
         <div className="ai-title-wrap">
           <span className="ai-badge-icon">
-            <Sparkles size={16} />
+            <Sparkles size={18} />
           </span>
           <div>
-            <h2 className="ai-title">{tr(lang, 'ai_title')}</h2>
+            <div className="ai-title-row">
+              <h2 className="ai-title">{tr(lang, 'ai_title')}</h2>
+              <span className="ai-live-chip">
+                <span className="ai-live-dot" />
+                AI
+              </span>
+            </div>
             <div className="ai-subtitle">{tr(lang, 'ai_subtitle')}</div>
           </div>
         </div>
@@ -171,7 +242,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
         <div className="ai-header-actions">
           <button
             type="button"
-            className={`quota-pill ${isAdmin ? 'is-admin' : currentUser ? '' : 'is-guest'}`}
+            className={`ai-glass-pill ${isAdmin ? 'is-admin' : currentUser ? '' : 'is-guest'}`}
             onClick={currentUser ? onOpenPlans : onOpenAccount}
           >
             {quotaLabel}
@@ -179,7 +250,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
           {messages.length > 0 && (
             <button
               type="button"
-              className="icon-btn"
+              className="ai-icon-btn"
               title={tr(lang, 'ai_clear')}
               onClick={() => setMessages([])}
             >
@@ -188,7 +259,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
           )}
           <button
             type="button"
-            className="icon-btn"
+            className="ai-icon-btn"
             aria-expanded={expanded}
             onClick={() => setExpanded((v) => !v)}
           >
@@ -204,11 +275,11 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
               <span>{tr(lang, 'ai_login_hint')}</span>
               <button
                 type="button"
-                className="btn btn-secondary"
-                style={{ padding: '6px 12px', fontSize: 12.5 }}
+                className="btn ai-login-cta"
                 onClick={onOpenAccount}
               >
                 {tr(lang, 'login')}
+                <ArrowUpRight size={14} />
               </button>
             </div>
           )}
@@ -217,67 +288,165 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
             <div className="ai-samples">
               <button
                 type="button"
-                className="ai-sample-chip"
+                className="ai-sample-card"
                 onClick={() => setInput(tr(lang, 'ai_sample_1'))}
               >
-                {tr(lang, 'ai_sample_1')}
+                <span className="ai-sample-icon">
+                  <CalendarClock size={16} />
+                </span>
+                <span className="ai-sample-text">{tr(lang, 'ai_sample_1')}</span>
+                <ArrowUpRight size={14} className="ai-sample-arrow" />
               </button>
               <button
                 type="button"
-                className="ai-sample-chip"
+                className="ai-sample-card"
                 onClick={() => setInput(tr(lang, 'ai_sample_2'))}
               >
-                {tr(lang, 'ai_sample_2')}
+                <span className="ai-sample-icon">
+                  <FileCheck2 size={16} />
+                </span>
+                <span className="ai-sample-text">{tr(lang, 'ai_sample_2')}</span>
+                <ArrowUpRight size={14} className="ai-sample-arrow" />
               </button>
             </div>
           )}
 
           {messages.length > 0 && (
-            <div className="ai-thread">
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`ai-msg ${msg.role === 'user' ? 'ai-msg-user' : 'ai-msg-assistant'} ${msg.isError ? 'is-error' : ''}`}
-                >
-                  <div className="ai-msg-meta">
-                    {msg.role === 'assistant' && <Bot size={14} />}
-                    <span>{msg.role === 'user' ? tr(lang, 'user') : tr(lang, 'ai_title')}</span>
-                    {msg.role === 'assistant' && msg.quotaConsumed !== undefined && (
-                      <span
-                        className={`ai-quota-tag ${msg.quotaConsumed ? 'consumed' : 'free'}`}
-                      >
-                        {tr(lang, msg.quotaConsumed ? 'ai_quota_used' : 'ai_no_quota_used')}
+            <div className="ai-thread" ref={threadRef}>
+              {messages.map((msg) => {
+                const comp = msg.computation;
+                const countryMeta = comp ? getCountryMeta(comp.country, lang) : null;
+                const primaryBanText = comp
+                  ? comp.primaryResult.hasEntryBan
+                    ? `${comp.primaryResult.tahditCode} • ${trValue(lang, 'day_short', comp.primaryResult.tahditPenaltyDays)}`
+                    : tr(lang, 'not_applied')
+                  : '';
+
+                return (
+                  <div
+                    key={msg.id}
+                    className={`ai-msg ${msg.role === 'user' ? 'ai-msg-user' : 'ai-msg-assistant'} ${msg.isError ? 'is-error' : ''}`}
+                  >
+                    <div className="ai-msg-meta">
+                      <span className={`ai-avatar ${msg.role === 'user' ? 'user' : 'bot'}`}>
+                        {msg.role === 'user' ? <User size={12} /> : <Bot size={12} />}
                       </span>
+                      <span>{msg.role === 'user' ? tr(lang, 'user') : tr(lang, 'ai_title')}</span>
+                      {msg.role === 'assistant' && msg.quotaConsumed !== undefined && (
+                        <span
+                          className={`ai-quota-tag ${msg.quotaConsumed ? 'consumed' : 'free'}`}
+                        >
+                          {tr(lang, msg.quotaConsumed ? 'ai_quota_used' : 'ai_no_quota_used')}
+                        </span>
+                      )}
+                    </div>
+
+                    {comp && countryMeta && (
+                      <div className="ai-kpi-panel">
+                        <div className="ai-kpi-country-bar">
+                          <FlagIcon
+                            code={countryMeta.code}
+                            label={countryMeta.localizedName}
+                            size="sm"
+                          />
+                          <span>{countryMeta.localizedName}</span>
+                          <span className="ai-scenario-pill">
+                            {tr(
+                              lang,
+                              isPaidPaymentType(comp.primaryPaymentType) ? 'paid' : 'unpaid'
+                            )}
+                          </span>
+                        </div>
+                        <div className="ai-kpi-grid">
+                          <div className="ai-kpi-box primary">
+                            <span className="ai-kpi-label">{tr(lang, 'total_try')}</span>
+                            <strong className="ai-kpi-value">
+                              {comp.primaryResult.total.toFixed(2)} TRY
+                            </strong>
+                          </div>
+                          <div className="ai-kpi-box">
+                            <span className="ai-kpi-label">{tr(lang, 'total_violation')}</span>
+                            <strong className="ai-kpi-value">
+                              {trValue(lang, 'day_short', comp.primaryResult.violationDays)}
+                            </strong>
+                          </div>
+                          <div
+                            className={`ai-kpi-box ${comp.primaryResult.hasEntryBan ? 'danger' : 'safe'}`}
+                          >
+                            <span className="ai-kpi-label">{tr(lang, 'entry_ban')}</span>
+                            <strong className="ai-kpi-value">{primaryBanText}</strong>
+                          </div>
+                          <div className="ai-kpi-box">
+                            <span className="ai-kpi-label">{tr(lang, 'earliest_reentry')}</span>
+                            <strong className="ai-kpi-value">
+                              {formatDate(comp.primaryResult.earliestReEntryDate)}
+                            </strong>
+                          </div>
+                        </div>
+
+                        {comp.comparisonResult && comp.comparisonPaymentType !== null && (
+                          <div className="ai-compare-strip">
+                            <span className="ai-compare-badge">
+                              {tr(
+                                lang,
+                                isPaidPaymentType(comp.comparisonPaymentType) ? 'paid' : 'unpaid'
+                              )}
+                            </span>
+                            <span>
+                              {tr(lang, 'entry_ban')}:{' '}
+                              <strong>
+                                {comp.comparisonResult.hasEntryBan
+                                  ? `${comp.comparisonResult.tahditCode} (${trValue(lang, 'day_short', comp.comparisonResult.tahditPenaltyDays)})`
+                                  : tr(lang, 'not_applied')}
+                              </strong>
+                            </span>
+                            <span>•</span>
+                            <span>
+                              {tr(lang, 'earliest_reentry')}:{' '}
+                              <strong>{formatDate(comp.comparisonResult.earliestReEntryDate)}</strong>
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="ai-msg-text">{renderFormattedText(msg.text)}</div>
+
+                    {comp && (
+                      <div className="ai-msg-actions">
+                        <button
+                          type="button"
+                          className="btn ai-prefill-btn"
+                          onClick={() => onApplyPrefill(comp.prefill, comp)}
+                        >
+                          <ArrowDownToLine size={14} />
+                          {tr(lang, 'ai_apply_form')}
+                        </button>
+                      </div>
                     )}
                   </div>
-                  <div className="ai-msg-text">{msg.text}</div>
-                  {msg.computation && (
-                    <div className="ai-msg-actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        style={{ padding: '6px 11px', fontSize: 12.5 }}
-                        onClick={() => onApplyPrefill(msg.computation!.prefill, msg.computation!)}
-                      >
-                        <ArrowDownToLine size={14} />
-                        {tr(lang, 'ai_apply_form')}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
+
               {loading && (
                 <div className="ai-msg ai-msg-assistant">
                   <div className="ai-msg-meta">
-                    <Bot size={14} />
+                    <span className="ai-avatar bot">
+                      <Bot size={12} />
+                    </span>
                     <span>{tr(lang, 'ai_thinking')}</span>
+                  </div>
+                  <div className="ai-typing-dots" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
                   </div>
                 </div>
               )}
             </div>
           )}
 
-          <div className="ai-input-row">
+          <div className="ai-composer">
             <textarea
               className="textarea ai-textarea"
               rows={2}
@@ -299,7 +468,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
               onClick={() => void sendQuestion(input)}
             >
               <Send size={16} />
-              {loading ? tr(lang, 'ai_thinking') : tr(lang, 'ai_send')}
+              <span>{loading ? tr(lang, 'ai_thinking') : tr(lang, 'ai_send')}</span>
             </button>
           </div>
         </div>

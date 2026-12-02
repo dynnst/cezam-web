@@ -286,6 +286,7 @@ export function App() {
     setSpecialVisaDate(prefill.specialVisaDate);
     setPassport(prefill.passport);
     setCalculateType(prefill.calculateType);
+    setBirthDate(prefill.birthDate);
     setAdultType(prefill.adultType);
     setPaymentType(prefill.paymentType);
     setResult(computation.primaryResult);

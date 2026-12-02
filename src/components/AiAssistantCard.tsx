@@ -377,6 +377,9 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
                             size="sm"
                           />
                           <span>{countryMeta.localizedName}</span>
+                          <span className={`ai-age-pill ${comp.adultType === 1 ? 'child' : 'adult'}`}>
+                            {tr(lang, comp.adultType === 1 ? 'child' : 'adult')}
+                          </span>
                           <span className="ai-scenario-pill">
                             {tr(
                               lang,

@@ -7,7 +7,7 @@ import {
   countryDisplayName,
   foldTurkish,
 } from '../engine/countryHelpers';
-import { formatDate, isAfter, parseDate, todayUtc } from '../engine/dateUtils';
+import { formatDate, isAfter, isChildOn, parseDate, todayUtc } from '../engine/dateUtils';
 import {
   findAuh,
   findUvr,
@@ -91,6 +91,9 @@ export interface AiParsedQuery {
   passport: number;
   calculateType: number;
   adultType: number;
+  ageSpecified: boolean;
+  birthDate: string | null;
+  ageYears: number | null;
   paymentStatus: AiPaymentStatus;
   missingFields: string[];
   followUpQuestion: string;
@@ -105,12 +108,15 @@ export interface AiFormPrefill {
   specialVisaDate: string;
   passport: number;
   calculateType: number;
+  birthDate: string;
   adultType: number;
   paymentType: number;
 }
 
 export interface AiScenarioComputation {
   country: string;
+  adultType: number;
+  birthDate: string;
   paymentStatus: AiPaymentStatus;
   primaryPaymentType: number;
   primaryResult: PenaltyResult;
@@ -190,7 +196,19 @@ const PARSER_SCHEMA = Schema.object({
       description: 'Calculation type: 1=Normal (default), 2=180-day rule, 3=30-day rule, 4=Daily penalty, 5=Belarus 30/90.',
     }),
     adultType: Schema.integer({
-      description: 'Person type: 1=Child (under 18), 2=Adult (default).',
+      description: 'Person type: 1=Child (under 18), 2=Adult (18 or older).',
+    }),
+    ageSpecified: Schema.boolean({
+      description:
+        'True ONLY if the user explicitly stated age, birth date, or child/adult status in this message or recent conversation history.',
+    }),
+    birthDate: Schema.string({
+      nullable: true,
+      description: 'Passenger birth date in DD.MM.YYYY format if provided.',
+    }),
+    ageYears: Schema.integer({
+      nullable: true,
+      description: 'Passenger age in years if explicitly stated (e.g. 25, 14).',
     }),
     paymentStatus: Schema.enumString({
       enum: ['paid', 'unpaid', 'unspecified'],
@@ -198,7 +216,8 @@ const PARSER_SCHEMA = Schema.object({
     }),
     missingFields: Schema.array({
       items: Schema.string(),
-      description: 'Missing required inputs such as country, entry_date, exit_date, or notice_date.',
+      description:
+        'Missing required inputs such as country, entry_date, exit_date, notice_date, or age_or_birth_date.',
     }),
     followUpQuestion: Schema.string({
       description: 'Short polite question asking for missingFields in the user language.',
@@ -207,7 +226,16 @@ const PARSER_SCHEMA = Schema.object({
       description: 'Concise answer for general_question intent in the user language.',
     }),
   },
-  optionalProperties: ['countryName', 'consularVisaDays', 'specialVisaDate', 'missingFields', 'followUpQuestion', 'generalAnswer'],
+  optionalProperties: [
+    'countryName',
+    'consularVisaDays',
+    'specialVisaDate',
+    'birthDate',
+    'ageYears',
+    'missingFields',
+    'followUpQuestion',
+    'generalAnswer',
+  ],
 });
 
 function normalizeSearchKey(raw: string): string {
@@ -307,7 +335,16 @@ export function runAiPenaltyScenario(
   const visa = parsed.visa || 2;
   const passport = parsed.passport || 1;
   const calculateType = parsed.calculateType || 1;
-  const adultType = visa === 5 ? 1 : parsed.adultType || 2;
+  const parsedBirthDate = parsed.birthDate ? parseDate(parsed.birthDate) : null;
+  let adultType = parsed.adultType === 1 ? 1 : 2;
+  if (visa === 5) {
+    adultType = 1;
+  } else if (parsedBirthDate) {
+    adultType = isChildOn(parsedBirthDate, todayUtc()) ? 1 : 2;
+  } else if (typeof parsed.ageYears === 'number' && Number.isFinite(parsed.ageYears)) {
+    adultType = parsed.ageYears < 18 ? 1 : 2;
+  }
+  const formattedBirthDate = parsedBirthDate ? formatDate(parsedBirthDate) : '';
 
   if (visa === 7 && parsedRanges.length > 1) {
     throw new Error('error_v84_single');
@@ -405,6 +442,8 @@ export function runAiPenaltyScenario(
 
   return {
     country: resolvedCountry,
+    adultType,
+    birthDate: formattedBirthDate,
     paymentStatus: parsed.paymentStatus,
     primaryPaymentType,
     primaryResult,
@@ -423,6 +462,7 @@ export function runAiPenaltyScenario(
             : '',
       passport,
       calculateType,
+      birthDate: formattedBirthDate,
       adultType,
       paymentType: primaryPaymentType,
     },
@@ -510,12 +550,17 @@ Today's UTC date is ${todayStr} (DD.MM.YYYY). User UI language is "${lang}".
 
 Rules:
 1. NEVER calculate fines, days, exchange rates, or ban durations yourself.
-2. When the user asks about a visa overstay penalty, entry ban, or re-entry date, set intent="calculate_penalty" if you have country AND at least one entry & exit date (convert relative words like "bugün/today" to "${todayStr}").
-3. If country or entry/exit dates are missing (even after considering recent conversation context), set intent="need_more_info", list missingFields (e.g., ["country"], ["entry_date"], ["exit_date"]), and ask a short polite question in "${lang}" in followUpQuestion.
-4. If the user asks a general informational question about Turkish visa violations/tahdit codes without requesting a date calculation, set intent="general_question" and provide a concise accurate answer in "${lang}" in generalAnswer (include a brief disclaimer that official border authority rules apply).
-5. Map countryName cleanly (e.g., Rusya -> "Rusya Federasyonu"). Available countries include: ${sampleCountries}.
-6. Default visa=2 (visa exempt) unless the user mentions a visa (visa=1), consular visa with days (visa=3), residence permit / ikamet (visa=4), work permit / çalışma izni (visa=8), V-84 conditional entry (visa=7), or V-137/V-157/V-69/V-88.
-7. Default passport=1, calculateType=1 (use 5 for Belarus if 30/90 is implied, 2 for 180-day multi-trip), adultType=2 (1 if child/minor <18), paymentStatus="unspecified" unless user explicitly states they will pay or not pay.`;
+2. Check ALL required inputs from the latest message AND recent conversation history:
+   - countryName
+   - at least one entry & exit date (convert relative words like "bugün/today" to "${todayStr}")
+   - passenger age / birth date / adult-vs-child status (REQUIRED unless visa=5 "Born in Turkey", because fine amount is halved and no entry ban applies under 18!).
+3. If the user explicitly states age (e.g., "25 yaşındayım", "14 yaşında"), birth date (e.g., "10.05.2014"), or child/adult status ("yetişkin", "18 yaş altı", "çocuk"), set ageSpecified=true and populate birthDate (DD.MM.YYYY), ageYears, and adultType (1 if <18 or child, 2 if >=18 or adult).
+4. If country, dates, OR age/birthDate/child-adult status are missing (not in this message or history, and visa != 5), set intent="need_more_info", set ageSpecified=false when age is missing, add the missing keys to missingFields (include "age_or_birth_date"), and ask a short polite question in "${lang}" in followUpQuestion explaining briefly that age affects both fine and entry ban.
+5. Only when country, dates, AND age status (or visa=5) are known, set intent="calculate_penalty".
+6. If the user asks a general informational question about Turkish visa violations/tahdit codes without requesting a date calculation, set intent="general_question" and provide a concise accurate answer in "${lang}" in generalAnswer (include a brief disclaimer that official border authority rules apply).
+7. Map countryName cleanly (e.g., Rusya -> "Rusya Federasyonu"). Available countries include: ${sampleCountries}.
+8. Default visa=2 (visa exempt) unless the user mentions a visa (visa=1), consular visa with days (visa=3), residence permit / ikamet (visa=4), work permit / çalışma izni (visa=8), V-84 conditional entry (visa=7), or V-137/V-157/V-69/V-88.
+9. Default passport=1, calculateType=1 (use 5 for Belarus if 30/90 is implied, 2 for 180-day multi-trip), paymentStatus="unspecified" unless user explicitly states they will pay or not pay.`;
 
   const prompt = recentHistory
     ? `Recent conversation:\n${recentHistory}\n\nLatest user message:\n${question}`
@@ -544,6 +589,9 @@ Rules:
     passport: typeof raw.passport === 'number' ? raw.passport : 1,
     calculateType: typeof raw.calculateType === 'number' ? raw.calculateType : 1,
     adultType: typeof raw.adultType === 'number' ? raw.adultType : 2,
+    ageSpecified: Boolean(raw.ageSpecified || raw.birthDate || typeof raw.ageYears === 'number'),
+    birthDate: raw.birthDate ?? null,
+    ageYears: typeof raw.ageYears === 'number' ? raw.ageYears : null,
     paymentStatus: raw.paymentStatus ?? 'unspecified',
     missingFields: Array.isArray(raw.missingFields) ? raw.missingFields : [],
     followUpQuestion: raw.followUpQuestion ?? '',
@@ -560,6 +608,8 @@ async function defaultFormatAnswer(
   const primaryRows = buildResultRows(lang, computation.primaryResult, isAdmin);
   const payload: Record<string, unknown> = {
     country: countryDisplayName(computation.country, lang),
+    passengerType: tr(lang, computation.adultType === 1 ? 'child' : 'adult'),
+    isUnder18Child: computation.adultType === 1,
     primaryScenario: {
       paymentStatus: isPaidPaymentType(computation.primaryPaymentType) ? 'paid' : 'unpaid',
       fields: primaryRows.map((r) => ({ label: r.label, value: r.value })),
@@ -705,6 +755,15 @@ export async function askCezamAiAssistant(params: {
     return {
       ok: true,
       answer: parsed.followUpQuestion.trim() || tr(lang, 'ai_need_more_info'),
+      kind: 'clarification',
+      quotaConsumed: false,
+    };
+  }
+
+  if (parsed.visa !== 5 && !parsed.ageSpecified) {
+    return {
+      ok: true,
+      answer: parsed.followUpQuestion.trim() || tr(lang, 'ai_need_age_info'),
       kind: 'clarification',
       quotaConsumed: false,
     };

@@ -1241,6 +1241,23 @@ body {
   font-weight: 700;
 }
 
+.ai-age-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ai-age-pill.child {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.ai-age-pill.adult {
+  background: #e2e8f0;
+  color: #334155;
+}
+
 .ai-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

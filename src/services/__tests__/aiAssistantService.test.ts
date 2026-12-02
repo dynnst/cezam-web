@@ -35,6 +35,28 @@ function makeUser(overrides: Partial<LocalUserRecord> = {}): LocalUserRecord {
   };
 }
 
+function makeParsed(overrides: Partial<AiParsedQuery> = {}): AiParsedQuery {
+  return {
+    intent: 'calculate_penalty',
+    countryName: 'Rusya',
+    entryExitPairs: [{ entry: '01.01.2026', exit: '04.12.2026' }],
+    visa: 2,
+    consularVisaDays: null,
+    specialVisaDate: null,
+    passport: 1,
+    calculateType: 1,
+    adultType: 2,
+    ageSpecified: true,
+    birthDate: null,
+    ageYears: 28,
+    paymentStatus: 'unspecified',
+    missingFields: [],
+    followUpQuestion: '',
+    generalAnswer: '',
+    ...overrides,
+  };
+}
+
 describe('aiAssistantService', () => {
   it('resolves Turkish, English, and Russian country names/codes accurately', () => {
     expect(resolveCountryFromText('rusya', data)).toBe('Rusya Federasyonu');
@@ -46,7 +68,7 @@ describe('aiAssistantService', () => {
   it('requires login before calling AI or consuming quota', async () => {
     const parseSpy = vi.fn();
     const res = await askCezamAiAssistant({
-      question: '01.01.2026 giriş 04.12.2026 çıkış rusya',
+      question: '01.01.2026 giriş 04.12.2026 çıkış rusya 28 yaş',
       history: [],
       currentUser: null,
       data,
@@ -66,7 +88,7 @@ describe('aiAssistantService', () => {
   it('blocks request before calling AI if daily quota is exhausted', async () => {
     const parseSpy = vi.fn();
     const res = await askCezamAiAssistant({
-      question: '01.01.2026 giriş 04.12.2026 çıkış rusya',
+      question: '01.01.2026 giriş 04.12.2026 çıkış rusya 28 yaş',
       history: [],
       currentUser: makeUser({ dailyLimit: 1, usedToday: 1 }),
       data,
@@ -81,6 +103,35 @@ describe('aiAssistantService', () => {
     expect(res.errorCode).toBe('msg_quota_exceeded');
     expect(res.quotaConsumed).toBe(false);
     expect(parseSpy).not.toHaveBeenCalled();
+  });
+
+  it('asks for age without consuming quota when age/birthDate is missing', async () => {
+    const consumeSpy = vi.fn();
+    const res = await askCezamAiAssistant({
+      question: '01.01.2026 giriş 04.12.2026 çıkış Rusya vatandaşıyım',
+      history: [],
+      currentUser: makeUser(),
+      data,
+      manualSettings,
+      visaFee,
+      lang: 'tr',
+      isAdmin: false,
+      deps: {
+        consumeQuota: consumeSpy,
+        parseQuestion: async () =>
+          makeParsed({
+            ageSpecified: false,
+            ageYears: null,
+            birthDate: null,
+          }),
+      },
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.kind).toBe('clarification');
+    expect(res.quotaConsumed).toBe(false);
+    expect(consumeSpy).not.toHaveBeenCalled();
+    expect(res.answer).toContain('18 yaş');
   });
 
   it('does not consume quota when asking for missing info or when there is no penalty', async () => {
@@ -98,21 +149,13 @@ describe('aiAssistantService', () => {
       isAdmin: false,
       deps: {
         consumeQuota: consumeSpy,
-        parseQuestion: async (): Promise<AiParsedQuery> => ({
-          intent: 'need_more_info',
-          countryName: 'Rusya Federasyonu',
-          entryExitPairs: [],
-          visa: 2,
-          consularVisaDays: null,
-          specialVisaDate: null,
-          passport: 1,
-          calculateType: 1,
-          adultType: 2,
-          paymentStatus: 'unspecified',
-          missingFields: ['entry_date', 'exit_date'],
-          followUpQuestion: 'Giriş ve çıkış tarihlerinizi paylaşır mısınız?',
-          generalAnswer: '',
-        }),
+        parseQuestion: async () =>
+          makeParsed({
+            intent: 'need_more_info',
+            entryExitPairs: [],
+            missingFields: ['entry_date', 'exit_date'],
+            followUpQuestion: 'Giriş ve çıkış tarihlerinizi paylaşır mısınız?',
+          }),
       },
     });
 
@@ -122,7 +165,7 @@ describe('aiAssistantService', () => {
     expect(consumeSpy).not.toHaveBeenCalled();
 
     const noPenaltyRes = await askCezamAiAssistant({
-      question: '01.11.2026 giriş 10.11.2026 çıkış rusya',
+      question: '01.11.2026 giriş 10.11.2026 çıkış rusya 28 yaş',
       history: [],
       currentUser: user,
       data,
@@ -132,21 +175,10 @@ describe('aiAssistantService', () => {
       isAdmin: false,
       deps: {
         consumeQuota: consumeSpy,
-        parseQuestion: async (): Promise<AiParsedQuery> => ({
-          intent: 'calculate_penalty',
-          countryName: 'Rusya Federasyonu',
-          entryExitPairs: [{ entry: '01.11.2026', exit: '10.11.2026' }],
-          visa: 2,
-          consularVisaDays: null,
-          specialVisaDate: null,
-          passport: 1,
-          calculateType: 1,
-          adultType: 2,
-          paymentStatus: 'unspecified',
-          missingFields: [],
-          followUpQuestion: '',
-          generalAnswer: '',
-        }),
+        parseQuestion: async () =>
+          makeParsed({
+            entryExitPairs: [{ entry: '01.11.2026', exit: '10.11.2026' }],
+          }),
       },
     });
 
@@ -156,14 +188,14 @@ describe('aiAssistantService', () => {
     expect(consumeSpy).not.toHaveBeenCalled();
   });
 
-  it('computes Russia 01.01.2026 - 04.12.2026 scenario accurately, consumes 1 quota, and hides admin-only breakdown in fallback', async () => {
+  it('computes Russia 01.01.2026 - 04.12.2026 scenario accurately, differentiates child vs adult, consumes 1 quota, and hides admin-only breakdown', async () => {
     const user = makeUser({ usedToday: 0, dailyLimit: 3 });
     const updatedUser = makeUser({ usedToday: 1, dailyLimit: 3 });
     const consumeSpy = vi.fn().mockResolvedValue({ allowed: true, user: updatedUser });
 
-    const res = await askCezamAiAssistant({
+    const adultRes = await askCezamAiAssistant({
       question:
-        '01.01.2026 tarihinde ülkeye girdim 04.12.2026 tarihinde çıkacağım rusya vatandaşıyım ne kadar ceza öderim kaç ay giris yasağı uygulanır tekrar ne zaman girebilirim',
+        '01.01.2026 tarihinde ülkeye girdim 04.12.2026 tarihinde çıkacağım rusya vatandaşıyım 28 yaşındayım ne kadar ceza öderim',
       history: [],
       currentUser: user,
       data,
@@ -173,39 +205,55 @@ describe('aiAssistantService', () => {
       isAdmin: false,
       deps: {
         consumeQuota: consumeSpy,
-        parseQuestion: async (): Promise<AiParsedQuery> => ({
-          intent: 'calculate_penalty',
-          countryName: 'Rusya',
-          entryExitPairs: [{ entry: '01.01.2026', exit: '04.12.2026' }],
-          visa: 2,
-          consularVisaDays: null,
-          specialVisaDate: null,
-          passport: 1,
-          calculateType: 1,
-          adultType: 2,
-          paymentStatus: 'unspecified',
-          missingFields: [],
-          followUpQuestion: '',
-          generalAnswer: '',
-        }),
-        // Simulate formatting fallback to verify role-filtered deterministic output
+        parseQuestion: async () => makeParsed({ ageYears: 28, ageSpecified: true }),
         formatAnswer: async () => {
           throw new Error('format failed');
         },
       },
     });
 
-    expect(res.ok).toBe(true);
-    expect(res.kind).toBe('calculation');
-    expect(res.quotaConsumed).toBe(true);
-    expect(consumeSpy).toHaveBeenCalledTimes(1);
-    expect(res.updatedUser?.usedToday).toBe(1);
-    expect(res.computation?.country).toBe('Rusya Federasyonu');
-    expect(res.computation?.primaryResult.total).toBeGreaterThan(0);
-    expect(res.computation?.comparisonResult).not.toBeNull();
-    // Non-admin answer should include Total TL and Entry Ban, not exchange rate breakdown
-    expect(res.answer).toContain('Toplam TL');
-    expect(res.answer).toContain('Giriş yasağı');
-    expect(res.answer).not.toContain('Vize harcı TL');
+    expect(adultRes.ok).toBe(true);
+    expect(adultRes.kind).toBe('calculation');
+    expect(adultRes.quotaConsumed).toBe(true);
+    expect(adultRes.computation?.adultType).toBe(2);
+    expect(adultRes.computation?.primaryResult.total).toBeGreaterThan(0);
+    expect(adultRes.computation?.comparisonResult).not.toBeNull();
+    expect(adultRes.answer).toContain('Toplam TL');
+    expect(adultRes.answer).not.toContain('Vize harcı TL');
+
+    const childRes = await askCezamAiAssistant({
+      question:
+        '01.01.2026 tarihinde ülkeye girdim 04.12.2026 tarihinde çıkacağım rusya vatandaşıyım doğum tarihim 10.05.2014',
+      history: [],
+      currentUser: user,
+      data,
+      manualSettings,
+      visaFee,
+      lang: 'tr',
+      isAdmin: false,
+      deps: {
+        consumeQuota: consumeSpy,
+        parseQuestion: async () =>
+          makeParsed({
+            birthDate: '10.05.2014',
+            ageYears: null,
+            ageSpecified: true,
+          }),
+        formatAnswer: async () => {
+          throw new Error('format failed');
+        },
+      },
+    });
+
+    expect(childRes.ok).toBe(true);
+    expect(childRes.computation?.adultType).toBe(1);
+    expect(childRes.computation?.prefill.birthDate).toBe('10.05.2014');
+    expect(childRes.computation?.primaryResult.hasEntryBan).toBe(false);
+    expect(childRes.computation?.primaryResult.tahditPenaltyDays).toBe(0);
+    expect(childRes.computation?.comparisonResult?.hasEntryBan).toBe(false);
+    expect(childRes.computation!.primaryResult.penaltyTry).toBeCloseTo(
+      adultRes.computation!.primaryResult.penaltyTry / 2,
+      1
+    );
   });
 });

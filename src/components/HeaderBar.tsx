@@ -72,7 +72,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className="header-inner">
         <div className="brand-area">
           <img
-            src="./img/app_logo.png"
+            src="./img/app_logo.svg"
             alt="CEZAM"
             className="brand-logo"
             onError={(e) => {

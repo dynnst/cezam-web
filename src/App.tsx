@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Calculator, Plus, Trash2 } from 'lucide-react';
+import { Calculator, Plus, Trash2, Zap } from 'lucide-react';
 import { AccountModal } from './components/AccountModal';
 import { AdminUsersModal } from './components/AdminUsersModal';
 import { CountrySelect } from './components/CountrySelect';
@@ -10,7 +10,7 @@ import { PrintDialogModal } from './components/PrintDialogModal';
 import { ResultCard } from './components/ResultCard';
 import { SystemSettingsModal } from './components/SystemSettingsModal';
 import { countriesForSelection } from './engine/countryHelpers';
-import { formatDate, isAfter, isChildOn, parseDate, todayUtc } from './engine/dateUtils';
+import { formatDate, isAfter, isChildOn, parseDate, subtractDays, todayUtc } from './engine/dateUtils';
 import {
   createEmptyCezamData,
   findAuh,
@@ -103,6 +103,9 @@ export function App() {
   // Modals
   const [showAccount, setShowAccount] = useState(false);
   const [showPlans, setShowPlans] = useState(false);
+  const [showQuickStay, setShowQuickStay] = useState(false);
+  const [quickStayExit, setQuickStayExit] = useState(() => formatDate(todayUtc()));
+  const [quickStayDays, setQuickStayDays] = useState('');
   const [showAdminUsers, setShowAdminUsers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showPrint, setShowPrint] = useState(false);
@@ -239,7 +242,7 @@ export function App() {
     }
     setEntryExitRows((prev) => {
       const next = [...prev, { id: makeRowId(), entry: '', exit: '' }];
-      if (next.length > 1) {
+      if (next.length > 1 && calculateType === 1) {
         setCalculateType(2);
       }
       return next;
@@ -417,15 +420,36 @@ export function App() {
         <section className="card">
           <div className="section-title">
             <span>{tr(lang, 'date_and_type')}</span>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: 12.5 }}
-              onClick={handleAddRow}
-            >
-              <Plus size={15} />
-              {tr(lang, 'add_entry_exit')}
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ padding: '6px 12px', fontSize: 12.5 }}
+                onClick={handleAddRow}
+              >
+                <Plus size={15} />
+                {tr(lang, 'add_entry_exit')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{
+                  padding: '6px 12px',
+                  fontSize: 12.5,
+                  background: '#fef3c7',
+                  color: '#92400e',
+                  borderColor: '#f59e0b',
+                }}
+                onClick={() => {
+                  const firstExit = entryExitRows[0]?.exit?.trim();
+                  setQuickStayExit(firstExit || formatDate(todayUtc()));
+                  setShowQuickStay(true);
+                }}
+              >
+                <Zap size={15} />
+                Gün ile Hızlı Hesapla
+              </button>
+            </div>
           </div>
 
           {entryExitRows.map((row, idx) => {
@@ -723,6 +747,81 @@ export function App() {
           onClose={() => setShowPrint(false)}
           onNotify={showToast}
         />
+      )}
+
+      {showQuickStay && (
+        <div className="modal-backdrop" onClick={() => setShowQuickStay(false)}>
+          <div className="modal-card" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+                <Zap size={18} color="#d97706" />
+                <span>Çoklu Giriş-Çıkış (Gün Sayısı ile Hızlı Hesapla)</span>
+              </div>
+              <button type="button" className="icon-btn" onClick={() => setShowQuickStay(false)}>
+                ✕
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'grid', gap: 12 }}>
+              <div style={{ fontSize: 12.5, background: '#f8fafc', padding: 10, borderRadius: 8, borderLeft: '3px solid #f59e0b' }}>
+                <strong>Neden yapıldı?</strong> Pasaportunda çok sayıda (15–20+) giriş-çıkışı olan yolcularda tek tek tarih girmek zaman kaybına yol açtığı için sadece son 180 gün içindeki toplam kalış gününü girerek giriş tarihini otomatik oluşturur.
+              </div>
+              <div className="entry-row-grid">
+                <DateInput
+                  label="Son Çıkış Tarihi"
+                  value={quickStayExit}
+                  onChange={setQuickStayExit}
+                />
+                <div className="field">
+                  <label>Toplam Kalış Günü (Örn: 115)</label>
+                  <input
+                    type="number"
+                    className="input"
+                    min={1}
+                    max={3650}
+                    placeholder="Örn: 115"
+                    value={quickStayDays}
+                    onChange={(e) => setQuickStayDays(e.target.value)}
+                  />
+                </div>
+              </div>
+              {(() => {
+                const parsedExit = parseDate(quickStayExit);
+                const d = Number.parseInt(quickStayDays, 10);
+                if (parsedExit && Number.isFinite(d) && d > 0) {
+                  return (
+                    <div style={{ fontSize: 13, color: '#047857', fontWeight: 600 }}>
+                      Otomatik Giriş Tarihi: {formatDate(subtractDays(parsedExit, d))}
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowQuickStay(false)}>
+                  Vazgeç
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const parsedExit = parseDate(quickStayExit);
+                    const d = Number.parseInt(quickStayDays, 10);
+                    if (!parsedExit || !Number.isFinite(d) || d <= 0) {
+                      showToast('Geçerli bir çıkış tarihi ve kalış günü giriniz.');
+                      return;
+                    }
+                    const autoEntry = formatDate(subtractDays(parsedExit, d));
+                    setEntryExitRows([{ id: makeRowId(), entry: autoEntry, exit: formatDate(parsedExit) }]);
+                    setShowQuickStay(false);
+                    showToast('Giriş tarihi otomatik atandı.');
+                  }}
+                >
+                  Tarihi Uygula
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {toast && <div className="toast-banner">{toast}</div>}

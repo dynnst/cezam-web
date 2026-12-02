@@ -145,7 +145,7 @@ export function findUvr(
       return row;
     }
   }
-  if (calculateType === 2) {
+  if (calculateType === 2 || calculateType === 5) {
     for (const row of data.uvr) {
       if (
         row.country === country &&
@@ -268,10 +268,19 @@ export class PenaltyCalculator {
           ? settings.consularVisaDays
           : rule.oneTime;
 
-    if (settings.country === 'Rusya Federasyonu' && maxOneTime === 0) maxOneTime = 60;
-    if (settings.country === 'Beyaz Rusya' && maxOneTime === 0) maxOneTime = 30;
+    const isZeroRightConditionalEntry =
+      settings.visa === 7 && (rule.longStay === 0 || maxOneTime === 0);
 
-    const maxPeriodTotal = rule.longStay > 0 ? rule.longStay : 90;
+    if (!isZeroRightConditionalEntry) {
+      if (settings.country === 'Rusya Federasyonu' && maxOneTime === 0) maxOneTime = 60;
+      if (settings.country === 'Beyaz Rusya' && maxOneTime === 0) maxOneTime = 30;
+    }
+
+    const maxPeriodTotal = isZeroRightConditionalEntry
+      ? 0
+      : rule.longStay > 0
+        ? rule.longStay
+        : 90;
     let penaltyDays = 0;
     let allowedStayDays = settings.calculateType === 4 ? 1 : maxOneTime;
     let shouldExitDate: Date;
@@ -280,6 +289,10 @@ export class PenaltyCalculator {
       allowedStayDays = 0;
       penaltyDays = stayDays;
       shouldExitDate = ranges.length > 0 ? ranges[0].entry : this.referenceExit(ranges);
+    } else if (isZeroRightConditionalEntry) {
+      allowedStayDays = 0;
+      penaltyDays = stayDays;
+      shouldExitDate = subtractDays(this.referenceExit(ranges), penaltyDays);
     } else if (isPermitOrRestriction) {
       if (ranges.length === 0) {
         throw new Error('error_no_penalty');

@@ -97,6 +97,13 @@ export interface PenaltySettings {
   paymentType: number;
 }
 
+export interface TripStayBreakdown {
+  entry: Date;
+  exit: Date;
+  rawDays: number;
+  countedDays: number;
+}
+
 export interface PenaltyResult {
   stayDays: number;
   allowedStayDays: number;
@@ -120,6 +127,7 @@ export interface PenaltyResult {
   tahditCode: string;
   idariTahditCode: string;
   tahditPenaltyDays: number;
+  tripBreakdowns?: TripStayBreakdown[];
 }
 
 export interface PaymentOption {

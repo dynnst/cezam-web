@@ -334,7 +334,9 @@ export function runAiPenaltyScenario(
 
   const visa = parsed.visa || 2;
   const passport = parsed.passport || 1;
-  const calculateType = parsed.calculateType || 1;
+  const rawCalculateType = parsed.calculateType || 1;
+  const calculateType =
+    parsedRanges.length > 1 && rawCalculateType === 1 ? 2 : rawCalculateType;
   const parsedBirthDate = parsed.birthDate ? parseDate(parsed.birthDate) : null;
   let adultType = parsed.adultType === 1 ? 1 : 2;
   if (visa === 5) {
@@ -606,10 +608,32 @@ async function defaultFormatAnswer(
   isAdmin: boolean
 ): Promise<string> {
   const primaryRows = buildResultRows(lang, computation.primaryResult, isAdmin);
+  const tripBreakdowns = computation.primaryResult.tripBreakdowns ?? [];
+  const tripsSummary = tripBreakdowns.map((trip, idx) =>
+    isAdmin
+      ? {
+          tripNumber: idx + 1,
+          entry: formatDate(trip.entry),
+          exit: formatDate(trip.exit),
+          rawDays: trip.rawDays,
+          countedDaysInWindow: trip.countedDays,
+        }
+      : {
+          tripNumber: idx + 1,
+          entry: formatDate(trip.entry),
+          exit: formatDate(trip.exit),
+          stayDays: trip.countedDays,
+        }
+  );
+
   const payload: Record<string, unknown> = {
     country: countryDisplayName(computation.country, lang),
     passengerType: tr(lang, computation.adultType === 1 ? 'child' : 'adult'),
     isUnder18Child: computation.adultType === 1,
+    totalStayDays: computation.primaryResult.stayDays,
+    allowedStayDays: isAdmin ? computation.primaryResult.allowedStayDays : undefined,
+    isMultiEntry: tripBreakdowns.length > 1,
+    trips: tripsSummary,
     primaryScenario: {
       paymentStatus: isPaidPaymentType(computation.primaryPaymentType) ? 'paid' : 'unpaid',
       fields: primaryRows.map((r) => ({ label: r.label, value: r.value })),
@@ -637,19 +661,25 @@ async function defaultFormatAnswer(
   const prompt = `User question: ${question}\n\nVerified CEZAM calculation JSON:\n${JSON.stringify(payload, null, 2)}`;
   const rawText = await generateContentWithFallback(
     {
-      systemInstruction: `You are CEZAM Assistant. The UI ALREADY displays a visual KPI card above your text with country flag, total TRY, violation days, entry ban, and re-entry date.
-Your job is to write a clean, human-friendly explanation in language "${lang}" using ONLY the exact values in the JSON.
+      systemInstruction: `You are CEZAM Assistant. The UI ALREADY displays clean visual cards above your text with:
+- Country flag, age badge, Total TRY, Total Stay Days, Violation Days, Entry Ban, Earliest Re-Entry Date
+- Paid vs Unpaid side-by-side comparison cards
+- (For admin only) A clean fee ledger & multi-entry trip table
 
-Formatting & Content Rules:
-1. Start directly with 1-2 clear summary sentences answering the user's question (how much they pay, whether an entry ban applies, and when they can re-enter). Do NOT repeat a title like "İşte 🇺🇦 UA — ...".
-2. Use concise bullet points ("- **Label:** detail") to explain:
-   - Paid vs Unpaid comparison if alternativeScenario is provided (highlight how paying at exit changes the entry ban and re-entry date).
-   - Fee breakdown ONLY if those breakdown fields exist in the JSON (admin mode); NEVER invent or guess hidden fee breakdowns if they are absent from JSON.
-3. End with a single short disclaimer line starting with "Not:" (in "${lang}", e.g., "Not:", "Note:", "Примечание:") stating final determination belongs to border/migration authorities. Do NOT wrap the note in single asterisks (*...*).
-4. NEVER invent, alter, or disclose any field not present in the provided JSON.`,
+Your job is to write a SHORT, polished human explanation in language "${lang}" using ONLY values from the JSON.
+
+Strict Rules:
+1. NEVER dump a raw key-value list (like "Ceza harcı: ...\\nKur: ...\\nVize harcı TL: ..."). Those numbers are already in the visual cards!
+2. Start directly with 1-2 clear sentences summarizing: how many days the passenger stayed (totalStayDays, and per-trip stay days if isMultiEntry is true), total fine, entry ban status, and earliest re-entry date.
+3. If isMultiEntry is true:
+   - For normal users: briefly note how many days they stayed in each entry and total stay days.
+   - For admin (when allowedStayDays & countedDaysInWindow exist): summarize each trip's counted days vs total allowed stay days.
+4. If alternativeScenario is provided, write 1 crisp bullet comparing Paid vs Unpaid exit consequences.
+5. NEVER mention fee breakdown fields (currency fee, exchange rate, visa fee, defter, administrative fine) unless they exist in JSON (admin mode) — and even in admin mode keep it to 1 short sentence, not a raw list.
+6. End with a single short line starting with "Not:" (in "${lang}") without wrapping in asterisks.`,
       generationConfig: {
         temperature: 0.2,
-        maxOutputTokens: 700,
+        maxOutputTokens: 550,
       },
     },
     prompt
@@ -682,6 +712,7 @@ export async function askCezamAiAssistant(params: {
   visaFee: number;
   lang: SupportedLang;
   isAdmin: boolean;
+  structuredInput?: AiParsedQuery;
   deps?: AskAiDependencies;
 }): Promise<AskAiResult> {
   const {
@@ -693,6 +724,7 @@ export async function askCezamAiAssistant(params: {
     visaFee,
     lang,
     isAdmin,
+    structuredInput,
     deps,
   } = params;
 
@@ -731,15 +763,19 @@ export async function askCezamAiAssistant(params: {
   const consumeFn = deps?.consumeQuota ?? consumeFirestoreQuota;
 
   let parsed: AiParsedQuery;
-  try {
-    parsed = await parseFn(trimmed, history, data, lang);
-  } catch (err) {
-    return {
-      ok: false,
-      answer: mapAiServiceError(err, lang),
-      kind: 'error',
-      quotaConsumed: false,
-    };
+  if (structuredInput) {
+    parsed = structuredInput;
+  } else {
+    try {
+      parsed = await parseFn(trimmed, history, data, lang);
+    } catch (err) {
+      return {
+        ok: false,
+        answer: mapAiServiceError(err, lang),
+        kind: 'error',
+        quotaConsumed: false,
+      };
+    }
   }
 
   if (parsed.intent === 'general_question' && parsed.generalAnswer.trim()) {

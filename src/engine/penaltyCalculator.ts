@@ -6,6 +6,7 @@ import type {
   PenaltyResult,
   PenaltySettings,
   TkodRule,
+  TripStayBreakdown,
   UvrRule,
 } from '../types/cezam';
 import { countryGroup, foldTurkish } from './countryHelpers';
@@ -388,6 +389,13 @@ export class PenaltyCalculator {
         ? entryBanEndDate
         : schengenReEntryDate;
 
+    const tripBreakdowns: TripStayBreakdown[] = ranges.map((range, idx) => ({
+      entry: range.entry,
+      exit: range.exit,
+      rawDays: Math.max(1, diffDays(range.exit, range.entry)),
+      countedDays: countedTripDays[idx] ?? 0,
+    }));
+
     return {
       stayDays,
       allowedStayDays,
@@ -411,6 +419,7 @@ export class PenaltyCalculator {
       tahditCode,
       idariTahditCode: tahditRule.idariCode,
       tahditPenaltyDays,
+      tripBreakdowns,
     };
   }
 

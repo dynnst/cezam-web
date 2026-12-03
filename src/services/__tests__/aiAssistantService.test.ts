@@ -256,4 +256,51 @@ describe('aiAssistantService', () => {
       1
     );
   });
+
+  it('supports structuredInput from guided modal and provides per-trip stay breakdowns for multi-entry', async () => {
+    const user = makeUser({ usedToday: 0, dailyLimit: 5 });
+    const updatedUser = makeUser({ usedToday: 1, dailyLimit: 5 });
+    const consumeSpy = vi.fn().mockResolvedValue({ allowed: true, user: updatedUser });
+    const parseSpy = vi.fn();
+
+    const structured = makeParsed({
+      countryName: 'Ukrayna',
+      entryExitPairs: [
+        { entry: '01.01.2026', exit: '20.03.2026' },
+        { entry: '10.06.2026', exit: '01.09.2026' },
+      ],
+      calculateType: 1,
+      ageSpecified: true,
+      ageYears: 30,
+    });
+
+    const res = await askCezamAiAssistant({
+      question: 'Ukrayna • Yaş: 30 • 01.01.2026 → 20.03.2026, 10.06.2026 → 01.09.2026',
+      history: [],
+      currentUser: user,
+      data,
+      manualSettings,
+      visaFee,
+      lang: 'tr',
+      isAdmin: true,
+      structuredInput: structured,
+      deps: {
+        consumeQuota: consumeSpy,
+        parseQuestion: parseSpy,
+        formatAnswer: async () => 'Özet hazır.',
+      },
+    });
+
+    expect(res.ok).toBe(true);
+    expect(parseSpy).not.toHaveBeenCalled();
+    expect(consumeSpy).toHaveBeenCalledTimes(1);
+    expect(res.computation?.prefill.calculateType).toBe(2);
+    expect(res.computation?.primaryResult.tripBreakdowns).toHaveLength(2);
+    const breakdowns = res.computation!.primaryResult.tripBreakdowns!;
+    expect(breakdowns[0].rawDays).toBe(78);
+    expect(breakdowns[1].rawDays).toBe(83);
+    expect(res.computation?.primaryResult.stayDays).toBe(
+      breakdowns[0].countedDays + breakdowns[1].countedDays
+    );
+  });
 });

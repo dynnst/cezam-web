@@ -13,6 +13,7 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   User,
@@ -26,6 +27,7 @@ import {
   askCezamAiAssistant,
   type AiConversationTurn,
   type AiFormPrefill,
+  type AiParsedQuery,
   type AiScenarioComputation,
 } from '../services/aiAssistantService';
 import type {
@@ -33,12 +35,14 @@ import type {
   LocalUserRecord,
   ManualCalculationSettings,
 } from '../types/cezam';
+import { AiGuidedModal } from './AiGuidedModal';
 import { FlagIcon } from './FlagIcon';
 
 interface ChatMessageItem {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  kind?: 'calculation' | 'clarification' | 'general' | 'no_penalty' | 'error';
   quotaConsumed?: boolean;
   computation?: AiScenarioComputation;
   isError?: boolean;
@@ -146,6 +150,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [showGuidedModal, setShowGuidedModal] = useState(false);
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -165,7 +170,15 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
       ? trValue(lang, 'remaining', remaining)
       : tr(lang, 'login');
 
-  const sendQuestion = async (rawQuestion: string) => {
+  const openGuidedOrAuth = () => {
+    if (!currentUser?.uid) {
+      onOpenAccount();
+      return;
+    }
+    setShowGuidedModal(true);
+  };
+
+  const sendQuestion = async (rawQuestion: string, structuredInput?: AiParsedQuery) => {
     const question = rawQuestion.trim();
     if (!question || loading) return;
 
@@ -186,6 +199,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
           id: `a-${Date.now() + 1}`,
           role: 'assistant',
           text: tr(lang, 'msg_quota_exceeded'),
+          kind: 'error',
           quotaConsumed: false,
           isError: true,
         },
@@ -206,7 +220,9 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
     }));
 
     setMessages((prev) => [...prev, userMsg]);
-    setInput('');
+    if (!structuredInput) {
+      setInput('');
+    }
     setLoading(true);
 
     try {
@@ -219,6 +235,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
         visaFee,
         lang,
         isAdmin,
+        structuredInput,
       });
 
       if (response.updatedUser) {
@@ -231,6 +248,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
           id: `a-${Date.now() + 1}`,
           role: 'assistant',
           text: response.answer,
+          kind: response.kind,
           quotaConsumed: response.quotaConsumed,
           computation: response.computation,
           isError: !response.ok,
@@ -267,6 +285,15 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
         </div>
 
         <div className="ai-header-actions">
+          <button
+            type="button"
+            className="ai-glass-pill"
+            disabled={!dataReady || loading}
+            onClick={openGuidedOrAuth}
+          >
+            <SlidersHorizontal size={13} />
+            {tr(lang, 'ai_guided_btn')}
+          </button>
           <button
             type="button"
             className={`ai-glass-pill ${isAdmin ? 'is-admin' : currentUser ? '' : 'is-guest'}`}
@@ -343,6 +370,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
               {messages.map((msg) => {
                 const comp = msg.computation;
                 const countryMeta = comp ? getCountryMeta(comp.country, lang) : null;
+                const trips = comp?.primaryResult.tripBreakdowns ?? [];
                 const primaryBanText = comp
                   ? comp.primaryResult.hasEntryBan
                     ? `${comp.primaryResult.tahditCode} • ${trValue(lang, 'day_short', comp.primaryResult.tahditPenaltyDays)}`
@@ -380,6 +408,9 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
                           <span className={`ai-age-pill ${comp.adultType === 1 ? 'child' : 'adult'}`}>
                             {tr(lang, comp.adultType === 1 ? 'child' : 'adult')}
                           </span>
+                          <span className="ai-stay-pill">
+                            {trValue(lang, 'ai_stay_summary', comp.primaryResult.stayDays)}
+                          </span>
                           <span className="ai-scenario-pill">
                             {tr(
                               lang,
@@ -387,6 +418,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
                             )}
                           </span>
                         </div>
+
                         <div className="ai-kpi-grid">
                           <div className="ai-kpi-box primary">
                             <span className="ai-kpi-label">
@@ -430,26 +462,90 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
                           </div>
                         </div>
 
-                        {isAdmin && (
-                          <div className="ai-admin-breakdown">
-                            <span className="ai-fee-chip">
-                              {tr(lang, 'penalty_fee_try')}:{' '}
-                              <strong>{comp.primaryResult.penaltyTry.toFixed(2)} TRY</strong>
-                            </span>
-                            <span className="ai-fee-chip">
-                              {tr(lang, 'visa_fee_try')}:{' '}
-                              <strong>{comp.primaryResult.visaFee.toFixed(2)} TRY</strong>
-                            </span>
-                            <span className="ai-fee-chip">
-                              {tr(lang, 'document_fee_try')}:{' '}
-                              <strong>{comp.primaryResult.defter.toFixed(2)} TRY</strong>
-                            </span>
-                            {comp.primaryResult.administrativeFine > 0 && (
-                              <span className="ai-fee-chip">
-                                {tr(lang, 'administrative_try')}:{' '}
-                                <strong>{comp.primaryResult.administrativeFine.toFixed(2)} TRY</strong>
+                        {!isAdmin && trips.length > 1 && (
+                          <div className="ai-stay-pills">
+                            {trips.map((trip, idx) => (
+                              <span key={`${trip.entry.getTime()}-${idx}`} className="ai-trip-chip">
+                                {idx + 1}. ({formatDate(trip.entry)} – {formatDate(trip.exit)}):{' '}
+                                <strong>{trValue(lang, 'day_short', trip.countedDays)}</strong>
                               </span>
-                            )}
+                            ))}
+                          </div>
+                        )}
+
+                        {isAdmin && trips.length > 1 && (
+                          <div className="ai-trips-box">
+                            <div className="ai-box-subtitle">
+                              <span>{tr(lang, 'ai_trips_title')}</span>
+                              <span>
+                                {tr(lang, 'stay_days')}:{' '}
+                                <strong>{trValue(lang, 'day_short', comp.primaryResult.stayDays)}</strong>
+                                {' • '}
+                                {tr(lang, 'ai_allowed_days')}:{' '}
+                                <strong>
+                                  {trValue(lang, 'day_short', comp.primaryResult.allowedStayDays)}
+                                </strong>
+                              </span>
+                            </div>
+                            <div className="ai-trips-list">
+                              {trips.map((trip, idx) => (
+                                <div key={`${trip.entry.getTime()}-${idx}`} className="ai-trip-row">
+                                  <span className="ai-trip-idx">#{idx + 1}</span>
+                                  <span className="ai-trip-dates">
+                                    {formatDate(trip.entry)} → {formatDate(trip.exit)}
+                                  </span>
+                                  <span className="ai-trip-days">
+                                    {tr(lang, 'ai_trip_raw_days')}:{' '}
+                                    <strong>{trValue(lang, 'day_short', trip.rawDays)}</strong>
+                                  </span>
+                                  <span className="ai-trip-days">
+                                    {tr(lang, 'ai_trip_window_days')}:{' '}
+                                    <strong>{trValue(lang, 'day_short', trip.countedDays)}</strong>
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {isAdmin && (
+                          <div className="ai-ledger-box">
+                            <div className="ai-box-subtitle">
+                              <span>{tr(lang, 'ai_fee_breakdown_title')}</span>
+                              <span>
+                                {comp.primaryResult.currency} ={' '}
+                                <strong>{comp.primaryResult.exchangeRate.toFixed(4)} TRY</strong>
+                              </span>
+                            </div>
+                            <div className="ai-ledger-grid">
+                              <div className="ai-ledger-item">
+                                <span>{tr(lang, 'penalty_fee')}</span>
+                                <strong>
+                                  {comp.primaryResult.penaltyAmount.toFixed(2)}{' '}
+                                  {comp.primaryResult.currency}
+                                </strong>
+                              </div>
+                              <div className="ai-ledger-item">
+                                <span>{tr(lang, 'penalty_fee_try')}</span>
+                                <strong>{comp.primaryResult.penaltyTry.toFixed(2)} TRY</strong>
+                              </div>
+                              <div className="ai-ledger-item">
+                                <span>{tr(lang, 'visa_fee_try')}</span>
+                                <strong>{comp.primaryResult.visaFee.toFixed(2)} TRY</strong>
+                              </div>
+                              <div className="ai-ledger-item">
+                                <span>{tr(lang, 'document_fee_try')}</span>
+                                <strong>{comp.primaryResult.defter.toFixed(2)} TRY</strong>
+                              </div>
+                              {comp.primaryResult.administrativeFine > 0 && (
+                                <div className="ai-ledger-item">
+                                  <span>{tr(lang, 'administrative_try')}</span>
+                                  <strong>
+                                    {comp.primaryResult.administrativeFine.toFixed(2)} TRY
+                                  </strong>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         )}
 
@@ -497,6 +593,19 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
                     )}
 
                     <div className="ai-msg-text">{renderFormattedText(msg.text)}</div>
+
+                    {msg.kind === 'clarification' && (
+                      <div className="ai-msg-actions">
+                        <button
+                          type="button"
+                          className="btn ai-prefill-btn"
+                          onClick={openGuidedOrAuth}
+                        >
+                          <SlidersHorizontal size={14} />
+                          {tr(lang, 'ai_guided_fill_missing')}
+                        </button>
+                      </div>
+                    )}
 
                     {comp && (
                       <div className="ai-msg-actions">
@@ -558,6 +667,17 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {showGuidedModal && (
+        <AiGuidedModal
+          lang={lang}
+          data={data}
+          onClose={() => setShowGuidedModal(false)}
+          onSubmit={(summaryQuestion, structured) => {
+            void sendQuestion(summaryQuestion, structured);
+          }}
+        />
       )}
     </section>
   );

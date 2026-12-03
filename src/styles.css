@@ -1258,6 +1258,125 @@ body {
   color: #334155;
 }
 
+.ai-stay-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ai-stay-pills {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-trip-chip {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ai-trip-chip strong {
+  color: var(--text);
+}
+
+.ai-trips-box,
+.ai-ledger-box {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.ai-box-subtitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+
+.ai-box-subtitle strong {
+  color: var(--text);
+}
+
+.ai-trips-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ai-trip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 12px;
+}
+
+.ai-trip-idx {
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.ai-trip-dates {
+  font-weight: 600;
+  color: var(--text);
+  margin-inline-end: auto;
+}
+
+.ai-trip-days {
+  color: var(--muted);
+}
+
+.ai-trip-days strong {
+  color: var(--text);
+}
+
+.ai-ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .ai-ledger-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ai-ledger-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ai-ledger-item strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
 .ai-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

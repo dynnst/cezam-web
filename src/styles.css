@@ -1562,7 +1562,42 @@ body {
   gap: 4px;
 }
 
+.modal-backdrop.result-backdrop {
+  background: rgba(15, 23, 42, 0.76);
+  backdrop-filter: blur(6px);
+  animation: fade-in-backdrop 0.16s ease-out;
+}
+
+.result-modal-box {
+  box-shadow: 0 28px 64px rgba(2, 6, 23, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  animation: pop-in-modal 0.18s ease-out;
+}
+
+@keyframes fade-in-backdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-in-modal {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .ai-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid #f1f5f9;

@@ -9,6 +9,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { PlansModal } from './components/PlansModal';
 import { PrintDialogModal } from './components/PrintDialogModal';
 import { ResultCard } from './components/ResultCard';
+import { ResultModal } from './components/ResultModal';
 import { SystemSettingsModal } from './components/SystemSettingsModal';
 import { countriesForSelection } from './engine/countryHelpers';
 import { formatDate, isAfter, isChildOn, parseDate, subtractDays, todayUtc } from './engine/dateUtils';
@@ -111,6 +112,7 @@ export function App() {
   const [showAdminUsers, setShowAdminUsers] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showPrint, setShowPrint] = useState(false);
+  const [showResultModal, setShowResultModal] = useState(false);
   const [dataReady, setDataReady] = useState(false);
   const [tcmbRates, setTcmbRates] = useState<TcmbRatesResult | null>(null);
 
@@ -409,6 +411,7 @@ export function App() {
       setCurrentUser(quota.user);
       setResult(calcResult);
       setLastCalculatedRanges(calculationRanges);
+      setShowResultModal(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setResult(null);
@@ -795,6 +798,17 @@ export function App() {
           onBirthDateChange={handleBirthDateChange}
           onClose={() => setShowPrint(false)}
           onNotify={showToast}
+        />
+      )}
+
+      {showResultModal && result && (
+        <ResultModal
+          lang={lang}
+          result={result}
+          isAdmin={isAdmin}
+          showPrint={isAdmin}
+          onPrint={() => setShowPrint(true)}
+          onClose={() => setShowResultModal(false)}
         />
       )}
 

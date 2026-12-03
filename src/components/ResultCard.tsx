@@ -18,6 +18,7 @@ interface ResultCardProps {
   isAdmin: boolean;
   showPrint: boolean;
   onPrint: () => void;
+  embedded?: boolean;
 }
 
 /** Builds visible result rows according to admin vs standard user visibility rules. */
@@ -111,12 +112,13 @@ export const ResultCard: React.FC<ResultCardProps> = ({
   isAdmin,
   showPrint,
   onPrint,
+  embedded = false,
 }) => {
   const rows = buildResultRows(lang, result, isAdmin);
 
-  return (
-    <section className="card">
-      <h2 className="section-title">{tr(lang, 'result')}</h2>
+  const body = (
+    <>
+      {!embedded && <h2 className="section-title">{tr(lang, 'result')}</h2>}
       <div>
         {rows.map((row) => (
           <div key={row.key} className={`result-row ${row.highlight ? 'highlight' : ''}`}>
@@ -134,7 +136,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
         ))}
       </div>
 
-      {showPrint && (
+      {showPrint && !embedded && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
           <button
             type="button"
@@ -147,6 +149,12 @@ export const ResultCard: React.FC<ResultCardProps> = ({
           </button>
         </div>
       )}
-    </section>
+    </>
   );
+
+  if (embedded) {
+    return body;
+  }
+
+  return <section className="card">{body}</section>;
 };

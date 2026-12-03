@@ -10,6 +10,7 @@ import {
   Clock,
   FileCheck2,
   Info,
+  Maximize2,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -18,6 +19,7 @@ import {
   Trash2,
   User,
   Wallet,
+  X,
 } from 'lucide-react';
 import { getCountryMeta } from '../engine/countryHelpers';
 import { formatDate } from '../engine/dateUtils';
@@ -133,6 +135,194 @@ function renderFormattedText(text: string): React.ReactNode {
   return <div className="ai-msg-formatted">{blocks}</div>;
 }
 
+interface AiCalculationDetailsProps {
+  lang: SupportedLang;
+  comp: AiScenarioComputation;
+  isAdmin: boolean;
+}
+
+const AiCalculationDetails: React.FC<AiCalculationDetailsProps> = ({
+  lang,
+  comp,
+  isAdmin,
+}) => {
+  const countryMeta = getCountryMeta(comp.country, lang);
+  const trips = comp.primaryResult.tripBreakdowns ?? [];
+  const primaryBanText = comp.primaryResult.hasEntryBan
+    ? `${comp.primaryResult.tahditCode} • ${trValue(lang, 'day_short', comp.primaryResult.tahditPenaltyDays)}`
+    : tr(lang, 'not_applied');
+
+  return (
+    <div className="ai-kpi-panel">
+      <div className="ai-kpi-country-bar">
+        <FlagIcon code={countryMeta.code} label={countryMeta.localizedName} size="sm" />
+        <span>{countryMeta.localizedName}</span>
+        <span className={`ai-age-pill ${comp.adultType === 1 ? 'child' : 'adult'}`}>
+          {tr(lang, comp.adultType === 1 ? 'child' : 'adult')}
+        </span>
+        <span className="ai-stay-pill">
+          {trValue(lang, 'ai_stay_summary', comp.primaryResult.stayDays)}
+        </span>
+        <span className="ai-scenario-pill">
+          {tr(lang, isPaidPaymentType(comp.primaryPaymentType) ? 'paid' : 'unpaid')}
+        </span>
+      </div>
+
+      <div className="ai-kpi-grid">
+        <div className="ai-kpi-box primary">
+          <span className="ai-kpi-label">
+            <Wallet size={12} />
+            {tr(lang, 'total_try')}
+          </span>
+          <strong className="ai-kpi-value">{comp.primaryResult.total.toFixed(2)} TRY</strong>
+        </div>
+        <div className="ai-kpi-box">
+          <span className="ai-kpi-label">
+            <Clock size={12} />
+            {tr(lang, 'total_violation')}
+          </span>
+          <strong className="ai-kpi-value">
+            {trValue(lang, 'day_short', comp.primaryResult.violationDays)}
+          </strong>
+        </div>
+        <div className={`ai-kpi-box ${comp.primaryResult.hasEntryBan ? 'danger' : 'safe'}`}>
+          <span className="ai-kpi-label">
+            {comp.primaryResult.hasEntryBan ? <ShieldAlert size={12} /> : <ShieldCheck size={12} />}
+            {tr(lang, 'entry_ban')}
+          </span>
+          <strong className="ai-kpi-value">{primaryBanText}</strong>
+        </div>
+        <div className="ai-kpi-box">
+          <span className="ai-kpi-label">
+            <CalendarCheck size={12} />
+            {tr(lang, 'earliest_reentry')}
+          </span>
+          <strong className="ai-kpi-value">
+            {formatDate(comp.primaryResult.earliestReEntryDate)}
+          </strong>
+        </div>
+      </div>
+
+      {!isAdmin && trips.length > 1 && (
+        <div className="ai-stay-pills">
+          {trips.map((trip, idx) => (
+            <span key={`${trip.entry.getTime()}-${idx}`} className="ai-trip-chip">
+              {idx + 1}. ({formatDate(trip.entry)} – {formatDate(trip.exit)}):{' '}
+              <strong>{trValue(lang, 'day_short', trip.countedDays)}</strong>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {isAdmin && trips.length > 1 && (
+        <div className="ai-trips-box">
+          <div className="ai-box-subtitle">
+            <span>{tr(lang, 'ai_trips_title')}</span>
+            <span>
+              {tr(lang, 'stay_days')}:{' '}
+              <strong>{trValue(lang, 'day_short', comp.primaryResult.stayDays)}</strong>
+              {' • '}
+              {tr(lang, 'ai_allowed_days')}:{' '}
+              <strong>{trValue(lang, 'day_short', comp.primaryResult.allowedStayDays)}</strong>
+            </span>
+          </div>
+          <div className="ai-trips-list">
+            {trips.map((trip, idx) => (
+              <div key={`${trip.entry.getTime()}-${idx}`} className="ai-trip-row">
+                <span className="ai-trip-idx">#{idx + 1}</span>
+                <span className="ai-trip-dates">
+                  {formatDate(trip.entry)} → {formatDate(trip.exit)}
+                </span>
+                <span className="ai-trip-days">
+                  {tr(lang, 'ai_trip_raw_days')}:{' '}
+                  <strong>{trValue(lang, 'day_short', trip.rawDays)}</strong>
+                </span>
+                <span className="ai-trip-days">
+                  {tr(lang, 'ai_trip_window_days')}:{' '}
+                  <strong>{trValue(lang, 'day_short', trip.countedDays)}</strong>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isAdmin && (
+        <div className="ai-ledger-box">
+          <div className="ai-box-subtitle">
+            <span>{tr(lang, 'ai_fee_breakdown_title')}</span>
+            <span>
+              {comp.primaryResult.currency} ={' '}
+              <strong>{comp.primaryResult.exchangeRate.toFixed(4)} TRY</strong>
+            </span>
+          </div>
+          <div className="ai-ledger-grid">
+            <div className="ai-ledger-item">
+              <span>{tr(lang, 'penalty_fee')}</span>
+              <strong>
+                {comp.primaryResult.penaltyAmount.toFixed(2)} {comp.primaryResult.currency}
+              </strong>
+            </div>
+            <div className="ai-ledger-item">
+              <span>{tr(lang, 'penalty_fee_try')}</span>
+              <strong>{comp.primaryResult.penaltyTry.toFixed(2)} TRY</strong>
+            </div>
+            <div className="ai-ledger-item">
+              <span>{tr(lang, 'visa_fee_try')}</span>
+              <strong>{comp.primaryResult.visaFee.toFixed(2)} TRY</strong>
+            </div>
+            <div className="ai-ledger-item">
+              <span>{tr(lang, 'document_fee_try')}</span>
+              <strong>{comp.primaryResult.defter.toFixed(2)} TRY</strong>
+            </div>
+            {comp.primaryResult.administrativeFine > 0 && (
+              <div className="ai-ledger-item">
+                <span>{tr(lang, 'administrative_try')}</span>
+                <strong>{comp.primaryResult.administrativeFine.toFixed(2)} TRY</strong>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {comp.comparisonResult && comp.comparisonPaymentType !== null && (
+        <div className="ai-compare-grid">
+          <div className="ai-compare-card">
+            <span className="ai-compare-badge paid-badge">
+              {tr(lang, isPaidPaymentType(comp.primaryPaymentType) ? 'paid' : 'unpaid')}
+            </span>
+            <div className="ai-compare-row">
+              <span>{tr(lang, 'entry_ban')}</span>
+              <strong>{primaryBanText}</strong>
+            </div>
+            <div className="ai-compare-row">
+              <span>{tr(lang, 'earliest_reentry')}</span>
+              <strong>{formatDate(comp.primaryResult.earliestReEntryDate)}</strong>
+            </div>
+          </div>
+          <div className="ai-compare-card">
+            <span className="ai-compare-badge unpaid-badge">
+              {tr(lang, isPaidPaymentType(comp.comparisonPaymentType) ? 'paid' : 'unpaid')}
+            </span>
+            <div className="ai-compare-row">
+              <span>{tr(lang, 'entry_ban')}</span>
+              <strong>
+                {comp.comparisonResult.hasEntryBan
+                  ? `${comp.comparisonResult.tahditCode} • ${trValue(lang, 'day_short', comp.comparisonResult.tahditPenaltyDays)}`
+                  : tr(lang, 'not_applied')}
+              </strong>
+            </div>
+            <div className="ai-compare-row">
+              <span>{tr(lang, 'earliest_reentry')}</span>
+              <strong>{formatDate(comp.comparisonResult.earliestReEntryDate)}</strong>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
   lang,
   data,
@@ -151,6 +341,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [showGuidedModal, setShowGuidedModal] = useState(false);
+  const [modalMessage, setModalMessage] = useState<ChatMessageItem | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -158,6 +349,15 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
       threadRef.current.scrollTop = threadRef.current.scrollHeight;
     }
   }, [messages, loading]);
+
+  useEffect(() => {
+    if (!modalMessage) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModalMessage(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modalMessage]);
 
   const remaining =
     currentUser && currentUser.dailyLimit > 0
@@ -242,18 +442,21 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
         onUserUpdated(response.updatedUser);
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now() + 1}`,
-          role: 'assistant',
-          text: response.answer,
-          kind: response.kind,
-          quotaConsumed: response.quotaConsumed,
-          computation: response.computation,
-          isError: !response.ok,
-        },
-      ]);
+      const assistantMsg: ChatMessageItem = {
+        id: `a-${Date.now() + 1}`,
+        role: 'assistant',
+        text: response.answer,
+        kind: response.kind,
+        quotaConsumed: response.quotaConsumed,
+        computation: response.computation,
+        isError: !response.ok,
+      };
+
+      setMessages((prev) => [...prev, assistantMsg]);
+
+      if (response.kind === 'calculation' && response.computation) {
+        setModalMessage(assistantMsg);
+      }
 
       if (response.errorCode === 'msg_login_required') {
         onOpenAccount();
@@ -327,11 +530,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
           {!currentUser && (
             <div className="ai-login-banner">
               <span>{tr(lang, 'ai_login_hint')}</span>
-              <button
-                type="button"
-                className="btn ai-login-cta"
-                onClick={onOpenAccount}
-              >
+              <button type="button" className="btn ai-login-cta" onClick={onOpenAccount}>
                 {tr(lang, 'login')}
                 <ArrowUpRight size={14} />
               </button>
@@ -369,14 +568,6 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
             <div className="ai-thread" ref={threadRef}>
               {messages.map((msg) => {
                 const comp = msg.computation;
-                const countryMeta = comp ? getCountryMeta(comp.country, lang) : null;
-                const trips = comp?.primaryResult.tripBreakdowns ?? [];
-                const primaryBanText = comp
-                  ? comp.primaryResult.hasEntryBan
-                    ? `${comp.primaryResult.tahditCode} • ${trValue(lang, 'day_short', comp.primaryResult.tahditPenaltyDays)}`
-                    : tr(lang, 'not_applied')
-                  : '';
-
                 return (
                   <div
                     key={msg.id}
@@ -396,201 +587,7 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
                       )}
                     </div>
 
-                    {comp && countryMeta && (
-                      <div className="ai-kpi-panel">
-                        <div className="ai-kpi-country-bar">
-                          <FlagIcon
-                            code={countryMeta.code}
-                            label={countryMeta.localizedName}
-                            size="sm"
-                          />
-                          <span>{countryMeta.localizedName}</span>
-                          <span className={`ai-age-pill ${comp.adultType === 1 ? 'child' : 'adult'}`}>
-                            {tr(lang, comp.adultType === 1 ? 'child' : 'adult')}
-                          </span>
-                          <span className="ai-stay-pill">
-                            {trValue(lang, 'ai_stay_summary', comp.primaryResult.stayDays)}
-                          </span>
-                          <span className="ai-scenario-pill">
-                            {tr(
-                              lang,
-                              isPaidPaymentType(comp.primaryPaymentType) ? 'paid' : 'unpaid'
-                            )}
-                          </span>
-                        </div>
-
-                        <div className="ai-kpi-grid">
-                          <div className="ai-kpi-box primary">
-                            <span className="ai-kpi-label">
-                              <Wallet size={12} />
-                              {tr(lang, 'total_try')}
-                            </span>
-                            <strong className="ai-kpi-value">
-                              {comp.primaryResult.total.toFixed(2)} TRY
-                            </strong>
-                          </div>
-                          <div className="ai-kpi-box">
-                            <span className="ai-kpi-label">
-                              <Clock size={12} />
-                              {tr(lang, 'total_violation')}
-                            </span>
-                            <strong className="ai-kpi-value">
-                              {trValue(lang, 'day_short', comp.primaryResult.violationDays)}
-                            </strong>
-                          </div>
-                          <div
-                            className={`ai-kpi-box ${comp.primaryResult.hasEntryBan ? 'danger' : 'safe'}`}
-                          >
-                            <span className="ai-kpi-label">
-                              {comp.primaryResult.hasEntryBan ? (
-                                <ShieldAlert size={12} />
-                              ) : (
-                                <ShieldCheck size={12} />
-                              )}
-                              {tr(lang, 'entry_ban')}
-                            </span>
-                            <strong className="ai-kpi-value">{primaryBanText}</strong>
-                          </div>
-                          <div className="ai-kpi-box">
-                            <span className="ai-kpi-label">
-                              <CalendarCheck size={12} />
-                              {tr(lang, 'earliest_reentry')}
-                            </span>
-                            <strong className="ai-kpi-value">
-                              {formatDate(comp.primaryResult.earliestReEntryDate)}
-                            </strong>
-                          </div>
-                        </div>
-
-                        {!isAdmin && trips.length > 1 && (
-                          <div className="ai-stay-pills">
-                            {trips.map((trip, idx) => (
-                              <span key={`${trip.entry.getTime()}-${idx}`} className="ai-trip-chip">
-                                {idx + 1}. ({formatDate(trip.entry)} – {formatDate(trip.exit)}):{' '}
-                                <strong>{trValue(lang, 'day_short', trip.countedDays)}</strong>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {isAdmin && trips.length > 1 && (
-                          <div className="ai-trips-box">
-                            <div className="ai-box-subtitle">
-                              <span>{tr(lang, 'ai_trips_title')}</span>
-                              <span>
-                                {tr(lang, 'stay_days')}:{' '}
-                                <strong>{trValue(lang, 'day_short', comp.primaryResult.stayDays)}</strong>
-                                {' • '}
-                                {tr(lang, 'ai_allowed_days')}:{' '}
-                                <strong>
-                                  {trValue(lang, 'day_short', comp.primaryResult.allowedStayDays)}
-                                </strong>
-                              </span>
-                            </div>
-                            <div className="ai-trips-list">
-                              {trips.map((trip, idx) => (
-                                <div key={`${trip.entry.getTime()}-${idx}`} className="ai-trip-row">
-                                  <span className="ai-trip-idx">#{idx + 1}</span>
-                                  <span className="ai-trip-dates">
-                                    {formatDate(trip.entry)} → {formatDate(trip.exit)}
-                                  </span>
-                                  <span className="ai-trip-days">
-                                    {tr(lang, 'ai_trip_raw_days')}:{' '}
-                                    <strong>{trValue(lang, 'day_short', trip.rawDays)}</strong>
-                                  </span>
-                                  <span className="ai-trip-days">
-                                    {tr(lang, 'ai_trip_window_days')}:{' '}
-                                    <strong>{trValue(lang, 'day_short', trip.countedDays)}</strong>
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {isAdmin && (
-                          <div className="ai-ledger-box">
-                            <div className="ai-box-subtitle">
-                              <span>{tr(lang, 'ai_fee_breakdown_title')}</span>
-                              <span>
-                                {comp.primaryResult.currency} ={' '}
-                                <strong>{comp.primaryResult.exchangeRate.toFixed(4)} TRY</strong>
-                              </span>
-                            </div>
-                            <div className="ai-ledger-grid">
-                              <div className="ai-ledger-item">
-                                <span>{tr(lang, 'penalty_fee')}</span>
-                                <strong>
-                                  {comp.primaryResult.penaltyAmount.toFixed(2)}{' '}
-                                  {comp.primaryResult.currency}
-                                </strong>
-                              </div>
-                              <div className="ai-ledger-item">
-                                <span>{tr(lang, 'penalty_fee_try')}</span>
-                                <strong>{comp.primaryResult.penaltyTry.toFixed(2)} TRY</strong>
-                              </div>
-                              <div className="ai-ledger-item">
-                                <span>{tr(lang, 'visa_fee_try')}</span>
-                                <strong>{comp.primaryResult.visaFee.toFixed(2)} TRY</strong>
-                              </div>
-                              <div className="ai-ledger-item">
-                                <span>{tr(lang, 'document_fee_try')}</span>
-                                <strong>{comp.primaryResult.defter.toFixed(2)} TRY</strong>
-                              </div>
-                              {comp.primaryResult.administrativeFine > 0 && (
-                                <div className="ai-ledger-item">
-                                  <span>{tr(lang, 'administrative_try')}</span>
-                                  <strong>
-                                    {comp.primaryResult.administrativeFine.toFixed(2)} TRY
-                                  </strong>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {comp.comparisonResult && comp.comparisonPaymentType !== null && (
-                          <div className="ai-compare-grid">
-                            <div className="ai-compare-card">
-                              <span className="ai-compare-badge paid-badge">
-                                {tr(
-                                  lang,
-                                  isPaidPaymentType(comp.primaryPaymentType) ? 'paid' : 'unpaid'
-                                )}
-                              </span>
-                              <div className="ai-compare-row">
-                                <span>{tr(lang, 'entry_ban')}</span>
-                                <strong>{primaryBanText}</strong>
-                              </div>
-                              <div className="ai-compare-row">
-                                <span>{tr(lang, 'earliest_reentry')}</span>
-                                <strong>{formatDate(comp.primaryResult.earliestReEntryDate)}</strong>
-                              </div>
-                            </div>
-                            <div className="ai-compare-card">
-                              <span className="ai-compare-badge unpaid-badge">
-                                {tr(
-                                  lang,
-                                  isPaidPaymentType(comp.comparisonPaymentType) ? 'paid' : 'unpaid'
-                                )}
-                              </span>
-                              <div className="ai-compare-row">
-                                <span>{tr(lang, 'entry_ban')}</span>
-                                <strong>
-                                  {comp.comparisonResult.hasEntryBan
-                                    ? `${comp.comparisonResult.tahditCode} • ${trValue(lang, 'day_short', comp.comparisonResult.tahditPenaltyDays)}`
-                                    : tr(lang, 'not_applied')}
-                                </strong>
-                              </div>
-                              <div className="ai-compare-row">
-                                <span>{tr(lang, 'earliest_reentry')}</span>
-                                <strong>{formatDate(comp.comparisonResult.earliestReEntryDate)}</strong>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    {comp && <AiCalculationDetails lang={lang} comp={comp} isAdmin={isAdmin} />}
 
                     <div className="ai-msg-text">{renderFormattedText(msg.text)}</div>
 
@@ -609,6 +606,14 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
 
                     {comp && (
                       <div className="ai-msg-actions">
+                        <button
+                          type="button"
+                          className="btn ai-prefill-btn"
+                          onClick={() => setModalMessage(msg)}
+                        >
+                          <Maximize2 size={14} />
+                          {tr(lang, 'ai_view_modal')}
+                        </button>
                         <button
                           type="button"
                           className="btn ai-prefill-btn"
@@ -678,6 +683,61 @@ export const AiAssistantCard: React.FC<AiAssistantCardProps> = ({
             void sendQuestion(summaryQuestion, structured);
           }}
         />
+      )}
+
+      {modalMessage?.computation && (
+        <div className="modal-backdrop result-backdrop" onClick={() => setModalMessage(null)}>
+          <div className="modal-box wide result-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <h3>
+                <Sparkles
+                  size={17}
+                  style={{ verticalAlign: 'middle', marginInlineEnd: 7, color: '#0a7cff' }}
+                />
+                {tr(lang, 'ai_title')} — {tr(lang, 'result')}
+              </h3>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setModalMessage(null)}
+                aria-label={tr(lang, 'close')}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <AiCalculationDetails
+                lang={lang}
+                comp={modalMessage.computation}
+                isAdmin={isAdmin}
+              />
+              <div className="ai-msg-text">{renderFormattedText(modalMessage.text)}</div>
+            </div>
+
+            <div className="modal-foot">
+              <button
+                type="button"
+                className="btn ai-prefill-btn"
+                onClick={() => {
+                  const comp = modalMessage.computation!;
+                  setModalMessage(null);
+                  onApplyPrefill(comp.prefill, comp);
+                }}
+              >
+                <ArrowDownToLine size={14} />
+                {tr(lang, 'ai_apply_form')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setModalMessage(null)}
+              >
+                {tr(lang, 'close')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );

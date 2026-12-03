@@ -174,6 +174,7 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     ai_stay_summary: '{value} gün kalış',
     ai_fee_breakdown_title: 'Admin Harç ve Kur Dökümü',
     ai_error_guided_age: 'Lütfen yolcunun yaşını veya doğum tarihini girin.',
+    ai_view_modal: 'Modalda Gör',
   },
   en: {
     app_title: 'Visa Overstay',
@@ -328,6 +329,7 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     ai_stay_summary: '{value} days stay',
     ai_fee_breakdown_title: 'Admin Fee & Rate Breakdown',
     ai_error_guided_age: 'Please enter the passenger age or birth date.',
+    ai_view_modal: 'Open in Modal',
   },
   ru: {
     app_title: 'Нарушение визового режима',
@@ -482,6 +484,7 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     ai_stay_summary: 'Пребывание: {value} дн.',
     ai_fee_breakdown_title: 'Детализация сборов (Админ)',
     ai_error_guided_age: 'Пожалуйста, укажите возраст или дату рождения.',
+    ai_view_modal: 'Открыть в окне',
   },
   fa: {
     app_title: 'تخلف ویزا',
@@ -636,6 +639,7 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     ai_stay_summary: '{value} روز اقامت',
     ai_fee_breakdown_title: 'جزئیات عوارض (مدیر)',
     ai_error_guided_age: 'لطفاً سن یا تاریخ تولد مسافر را وارد کنید.',
+    ai_view_modal: 'نمایش در پنجره',
   },
   ar: {
     app_title: 'مخالفة التأشيرة',
@@ -790,6 +794,7 @@ const VALUES: Record<SupportedLang, Record<string, string>> = {
     ai_stay_summary: 'الإقامة: {value} يوم',
     ai_fee_breakdown_title: 'تفاصيل الرسوم (المشرف)',
     ai_error_guided_age: 'يرجى إدخال عمر المسافر أو تاريخ الميلاد.',
+    ai_view_modal: 'عرض في نافذة',
   },
 };
 
